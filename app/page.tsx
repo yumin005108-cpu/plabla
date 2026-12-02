@@ -11,16 +11,14 @@ import {
 } from "react";
 
 import * as THREE from "three";
-
 import { Canvas, useLoader } from "@react-three/fiber";
-import { Center, OrbitControls } from "@react-three/drei";
-
+import { OrbitControls } from "@react-three/drei";
 import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 
-/* =====================================================
+/* =========================================================
    TYPES
-===================================================== */
+========================================================= */
 
 type Step =
   | "start"
@@ -34,7 +32,6 @@ type Step =
   | "settings";
 
 type AppTab = "home" | "space" | "profile" | "settings";
-
 type AppLanguage = "en" | "ko";
 
 type Language =
@@ -47,7 +44,11 @@ type Language =
 
 type Level = "Beginner" | "Intermediate" | "Advanced";
 
-type Goal = "Conversation" | "Travel" | "Study" | "Culture";
+type Goal =
+  | "Conversation"
+  | "Travel"
+  | "Study"
+  | "Culture";
 
 type Space =
   | "Mafia"
@@ -57,9 +58,9 @@ type Space =
   | "Balance Game"
   | "Free Talk";
 
-type CharacterTab = "color" | "eyes";
-
+type CharacterTab = "color" | "eyes" | "pose";
 type EyeTarget = "left" | "right";
+type CharacterPose = "stand" | "hi" | "v";
 
 type CharacterReturnStep =
   | "info"
@@ -67,9 +68,9 @@ type CharacterReturnStep =
   | "profile"
   | "settings";
 
-/* =====================================================
+/* =========================================================
    TRANSLATIONS
-===================================================== */
+========================================================= */
 
 const translations = {
   en: {
@@ -88,20 +89,29 @@ const translations = {
 
     color: "Color",
     eyes: "Eyes",
+    pose: "Pose",
+
     bodyColor: "Body color",
 
     leftEye: "Left eye",
     rightEye: "Right eye",
     suggestions: "Suggestions",
 
+    choosePose: "Choose your pose",
+    choosePoseSub:
+      "Your character will keep this pose on Home and Profile.",
+
+    stand: "Stand",
+    hi: "Hi",
+    v: "V",
+
     next: "Next",
     continue: "Continue",
     save: "Save",
     cancel: "Cancel",
 
-    hi: "Hi",
+    greeting: "Hi",
     readyToTalk: "Ready to talk?",
-
     learning: "Learning",
 
     jumpIntoSpace: "Jump into a space",
@@ -130,7 +140,6 @@ const translations = {
     displayName: "Display name",
     editName: "Edit name",
     edit: "Edit",
-
     manageAccount: "Manage account",
 
     learningSettings: "Learning",
@@ -178,20 +187,29 @@ const translations = {
 
     color: "컬러",
     eyes: "눈",
+    pose: "포즈",
+
     bodyColor: "바디 컬러",
 
     leftEye: "왼쪽 눈",
     rightEye: "오른쪽 눈",
     suggestions: "추천",
 
+    choosePose: "포즈 선택",
+    choosePoseSub:
+      "선택한 포즈는 홈과 프로필에서도 그대로 보여요.",
+
+    stand: "기본",
+    hi: "인사",
+    v: "브이",
+
     next: "다음",
     continue: "계속하기",
     save: "저장",
     cancel: "취소",
 
-    hi: "안녕하세요",
+    greeting: "안녕하세요",
     readyToTalk: "대화를 시작해볼까요?",
-
     learning: "학습 중",
 
     jumpIntoSpace: "바로 참여하기",
@@ -220,7 +238,6 @@ const translations = {
     displayName: "프로필 이름",
     editName: "이름 수정",
     edit: "수정",
-
     manageAccount: "계정 관리",
 
     learningSettings: "학습 설정",
@@ -245,7 +262,8 @@ const translations = {
     resetAppDataDesc: "이 기기에 저장된 PlaBla 설정 삭제",
 
     customColor: "사용자 지정 컬러",
-    customColorSub: "캐릭터에 적용된 모습을 먼저 확인해보세요.",
+    customColorSub:
+      "캐릭터에 적용된 모습을 먼저 확인해보세요.",
     select: "선택",
 
     eyeHelp:
@@ -253,9 +271,9 @@ const translations = {
   },
 };
 
-/* =====================================================
+/* =========================================================
    DATA
-===================================================== */
+========================================================= */
 
 const languages: {
   name: Language;
@@ -299,7 +317,71 @@ const bodyColors = [
   "#FFB58E",
 ];
 
-const eyeSuggestions = ["P", "B", "の", "中", "あ", "ㅎ", "Ω", "丸"];
+const eyeSuggestions = [
+  "P",
+  "B",
+  "の",
+  "中",
+  "あ",
+  "ㅎ",
+  "Ω",
+  "丸",
+];
+
+/* =========================================================
+   POSE DATA
+========================================================= */
+
+const poseData: Record<
+  CharacterPose,
+  {
+    obj: string;
+    mtl: string;
+
+    bodyCenterX: number;
+    bodyCenterY: number;
+    bodyCenterZ: number;
+
+    faceCenterX: number;
+    faceCenterY: number;
+  }
+> = {
+  stand: {
+    obj: "/mbd_character_stand.obj",
+    mtl: "/mbd_character_stand.mtl",
+
+    bodyCenterX: -27.47987,
+    bodyCenterY: 1.068474,
+    bodyCenterZ: -22.81108,
+
+    faceCenterX: -27.6644795,
+    faceCenterY: 1.3854295,
+  },
+
+  hi: {
+    obj: "/mbd_character_hi.obj",
+    mtl: "/mbd_character_hi.mtl",
+
+    bodyCenterX: -29.7049235,
+    bodyCenterY: 1.0592675,
+    bodyCenterZ: -22.81108,
+
+    faceCenterX: -29.8998135,
+    faceCenterY: 1.3854295,
+  },
+
+  v: {
+    obj: "/mbd_character_v.obj",
+    mtl: "/mbd_character_v.mtl",
+
+    bodyCenterX: -32.0496645,
+    bodyCenterY: 1.0694905,
+    bodyCenterZ: -22.81108,
+
+    faceCenterX: -32.2850685,
+    faceCenterY: 1.3854295,
+  },
+};
 
 const spaces: {
   name: Space;
@@ -317,6 +399,7 @@ const spaces: {
     description: "Discuss, suspect, and defend.",
     koDescription: "의심하고 토론하며 서로를 설득해보세요.",
   },
+
   {
     name: "Escape Room",
     ko: "방탈출",
@@ -325,6 +408,7 @@ const spaces: {
     description: "Find clues and solve together.",
     koDescription: "단서를 찾고 함께 문제를 해결해보세요.",
   },
+
   {
     name: "Describe & Guess",
     ko: "설명하고 맞히기",
@@ -333,6 +417,7 @@ const spaces: {
     description: "Describe it and let others guess.",
     koDescription: "설명을 듣고 정답을 맞혀보세요.",
   },
+
   {
     name: "Shadowing",
     ko: "쉐도잉",
@@ -341,6 +426,7 @@ const spaces: {
     description: "Listen, repeat, and practice together.",
     koDescription: "듣고 따라 말하며 함께 연습해보세요.",
   },
+
   {
     name: "Balance Game",
     ko: "밸런스 게임",
@@ -349,6 +435,7 @@ const spaces: {
     description: "Choose a side and explain why.",
     koDescription: "하나를 고르고 그 이유를 이야기해보세요.",
   },
+
   {
     name: "Free Talk",
     ko: "자유 대화",
@@ -359,9 +446,9 @@ const spaces: {
   },
 ];
 
-/* =====================================================
-   COMMON UI
-===================================================== */
+/* =========================================================
+   UI
+========================================================= */
 
 function MobileFrame({
   children,
@@ -492,9 +579,7 @@ function Toggle({
     >
       <span
         className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
-          value
-            ? "left-6"
-            : "left-1"
+          value ? "left-6" : "left-1"
         }`}
       />
     </button>
@@ -580,9 +665,9 @@ function BottomNav({
   );
 }
 
-/* =====================================================
+/* =========================================================
    COLOR HELPERS
-===================================================== */
+========================================================= */
 
 function hsvToHex(
   h: number,
@@ -595,7 +680,8 @@ function hsvToHex(
     c *
     (1 -
       Math.abs(
-        ((h / 60) % 2) - 1
+        ((h / 60) % 2) -
+          1
       ));
 
   const m = v - c;
@@ -676,18 +762,10 @@ function hexToHsv(
     ) / 255;
 
   const max =
-    Math.max(
-      r,
-      g,
-      b
-    );
+    Math.max(r, g, b);
 
   const min =
-    Math.min(
-      r,
-      g,
-      b
-    );
+    Math.min(r, g, b);
 
   const delta =
     max - min;
@@ -701,9 +779,7 @@ function hexToHsv(
         (((g - b) /
           delta) %
           6);
-    } else if (
-      max === g
-    ) {
+    } else if (max === g) {
       h =
         60 *
         ((b - r) /
@@ -732,9 +808,9 @@ function hexToHsv(
   };
 }
 
-/* =====================================================
+/* =========================================================
    EYE TEXTURE
-===================================================== */
+========================================================= */
 
 function createEyeTexture(
   text: string
@@ -748,9 +824,7 @@ function createEyeTexture(
   canvas.height = 1024;
 
   const ctx =
-    canvas.getContext(
-      "2d"
-    );
+    canvas.getContext("2d");
 
   if (!ctx) {
     return null;
@@ -763,17 +837,10 @@ function createEyeTexture(
     1024
   );
 
-  ctx.textAlign =
-    "center";
-
-  ctx.textBaseline =
-    "middle";
-
-  ctx.lineJoin =
-    "round";
-
-  ctx.lineCap =
-    "round";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
 
   const isLatin =
     /^[A-Za-z0-9]$/.test(
@@ -857,24 +924,16 @@ function createEyeTexture(
   return texture;
 }
 
-/* =====================================================
-   EYE 3D
-===================================================== */
+/* =========================================================
+   EYE
+========================================================= */
 
 function Eye3D({
   text,
   position,
-  rotation,
 }: {
   text: string;
-
   position: [
-    number,
-    number,
-    number
-  ];
-
-  rotation: [
     number,
     number,
     number
@@ -904,11 +963,8 @@ function Eye3D({
         );
 
       setTexture(
-        (
-          previous
-        ) => {
+        (previous) => {
           previous?.dispose();
-
           return next;
         }
       );
@@ -928,7 +984,11 @@ function Eye3D({
   return (
     <mesh
       position={position}
-      rotation={rotation}
+      rotation={[
+        0,
+        Math.PI,
+        0,
+      ]}
       renderOrder={50}
     >
       <planeGeometry
@@ -941,32 +1001,43 @@ function Eye3D({
       <meshBasicMaterial
         map={texture}
         transparent
-        alphaTest={0.005}
+        alphaTest={0.001}
+        depthTest
         depthWrite={false}
         polygonOffset
-        polygonOffsetFactor={-4}
+        polygonOffsetFactor={-10}
+        polygonOffsetUnits={-10}
+        side={THREE.DoubleSide}
       />
     </mesh>
   );
 }
 
-/* =====================================================
-   CHARACTER
-===================================================== */
+/* =========================================================
+   CHARACTER MODEL
+
+   ★ 영상 기준 크기
+   scale = 0.64
+========================================================= */
 
 function CharacterModel({
   bodyColor,
   leftEye,
   rightEye,
+  pose,
 }: {
   bodyColor: string;
   leftEye: string;
   rightEye: string;
+  pose: CharacterPose;
 }) {
+  const config =
+    poseData[pose];
+
   const materials =
     useLoader(
       MTLLoader,
-      "/mbd_character_eyeX.mtl"
+      config.mtl
     );
 
   materials.preload();
@@ -974,10 +1045,8 @@ function CharacterModel({
   const object =
     useLoader(
       OBJLoader,
-      "/mbd_character_eyeX.obj",
-      (
-        loader
-      ) => {
+      config.obj,
+      (loader) => {
         loader.setMaterials(
           materials
         );
@@ -987,14 +1056,10 @@ function CharacterModel({
   const model =
     useMemo(() => {
       const cloned =
-        object.clone(
-          true
-        );
+        object.clone(true);
 
       cloned.traverse(
-        (
-          child
-        ) => {
+        (child) => {
           if (
             !(
               child instanceof
@@ -1018,7 +1083,8 @@ function CharacterModel({
                 "color" in copy
               ) {
                 (
-                  copy as THREE.MeshPhongMaterial
+                  copy as
+                    THREE.MeshPhongMaterial
                 ).color.set(
                   bodyColor
                 );
@@ -1051,70 +1117,110 @@ function CharacterModel({
       bodyColor,
     ]);
 
+  const leftEyeX =
+    config.faceCenterX +
+    0.20;
+
+  const rightEyeX =
+    config.faceCenterX -
+    0.20;
+
+  const eyeY =
+    config.faceCenterY +
+    0.045;
+
+  const eyeZ =
+    -23.3995;
+
+  const modelOffset: [
+    number,
+    number,
+    number
+  ] = [
+    -config.bodyCenterX,
+    -config.bodyCenterY,
+    -config.bodyCenterZ,
+  ];
+
   return (
-    <Center>
+    <group
+      position={[
+        0,
+        0,
+        0,
+      ]}
+      rotation={[
+        0,
+        Math.PI,
+        0,
+      ]}
+
+      /*
+        ★ 영상 정도의 크기
+      */
+      scale={0.64}
+    >
       <group
-        scale={0.64}
-        position={[
-          0,
-          0.18,
-          0,
-        ]}
-        rotation={[
-          0,
-          Math.PI,
-          0,
-        ]}
+        position={
+          modelOffset
+        }
       >
         <primitive
           object={model}
         />
 
-        {/* 새 OBJ 기준 눈 좌표 */}
-
         <Eye3D
           text={leftEye}
           position={[
-            -27.46,
-            1.43,
-            -22.614,
-          ]}
-          rotation={[
-            0,
-            Math.PI -
-              0.03,
-            0,
+            leftEyeX,
+            eyeY,
+            eyeZ,
           ]}
         />
 
         <Eye3D
           text={rightEye}
           position={[
-            -27.86,
-            1.43,
-            -22.614,
-          ]}
-          rotation={[
-            0,
-            Math.PI +
-              0.03,
-            0,
+            rightEyeX,
+            eyeY,
+            eyeZ,
           ]}
         />
       </group>
-    </Center>
+    </group>
   );
 }
+
+/* =========================================================
+   CHARACTER VIEW
+
+   ★ 첨부한 이전 영상 기준
+
+   Camera:
+   [0, 0.18, 3.8]
+
+   FOV:
+   32
+
+   회전:
+   약 -31.5° ~ +31.5°
+
+   zoom X
+   pan X
+   위아래 X
+========================================================= */
 
 function CharacterView({
   bodyColor,
   leftEye,
   rightEye,
+  pose,
   rotate = false,
 }: {
   bodyColor: string;
   leftEye: string;
   rightEye: string;
+  pose: CharacterPose;
   rotate?: boolean;
 }) {
   return (
@@ -1128,14 +1234,11 @@ function CharacterView({
         fov: 32,
       }}
       gl={{
-        antialias:
-          true,
+        antialias: true,
       }}
     >
       <ambientLight
-        intensity={
-          2.45
-        }
+        intensity={2.45}
       />
 
       <directionalLight
@@ -1144,9 +1247,7 @@ function CharacterView({
           6,
           6,
         ]}
-        intensity={
-          2.5
-        }
+        intensity={2.5}
       />
 
       <directionalLight
@@ -1155,9 +1256,7 @@ function CharacterView({
           2,
           3,
         ]}
-        intensity={
-          1.2
-        }
+        intensity={1.2}
       />
 
       <CharacterModel
@@ -1170,47 +1269,67 @@ function CharacterView({
         rightEye={
           rightEye
         }
+        pose={
+          pose
+        }
       />
 
       {rotate && (
         <OrbitControls
-          enablePan={
-            false
-          }
-          enableZoom={
-            false
-          }
+          enablePan={false}
+          enableZoom={false}
+
+          /*
+            위아래 고정
+          */
           minPolarAngle={
             Math.PI / 2
           }
           maxPolarAngle={
             Math.PI / 2
           }
+
+          /*
+            ★ 영상처럼 좌우 약 31.5도씩
+          */
           minAzimuthAngle={
-            -0.78
+            -0.55
           }
           maxAzimuthAngle={
-            0.78
+            0.55
           }
+
+          /*
+            영상처럼 살짝 위쪽 중심
+          */
           target={[
             0,
             0.2,
             0,
           ]}
+
+          enableDamping
+          dampingFactor={0.08}
+
+          /*
+            영상처럼 천천히
+          */
+          rotateSpeed={0.35}
         />
       )}
     </Canvas>
   );
 }
 
-/* =====================================================
+/* =========================================================
    CUSTOM COLOR PICKER
-===================================================== */
+========================================================= */
 
 function CustomColorPicker({
   initialColor,
   leftEye,
   rightEye,
+  pose,
   appLanguage,
   onCancel,
   onSelect,
@@ -1218,13 +1337,12 @@ function CustomColorPicker({
   initialColor: string;
   leftEye: string;
   rightEye: string;
+  pose: CharacterPose;
   appLanguage: AppLanguage;
-  onCancel:
-    () => void;
-  onSelect:
-    (
-      color: string
-    ) => void;
+  onCancel: () => void;
+  onSelect: (
+    color: string
+  ) => void;
 }) {
   const t =
     translations[
@@ -1398,6 +1516,9 @@ function CustomColorPicker({
             rightEye={
               rightEye
             }
+            pose={
+              pose
+            }
           />
         </div>
 
@@ -1457,6 +1578,7 @@ function CustomColorPicker({
                 saturation *
                 100
               }%`,
+
               top: `${
                 (1 -
                   brightness) *
@@ -1528,9 +1650,7 @@ function CustomColorPicker({
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={
-              onCancel
-            }
+            onClick={onCancel}
             className="font-pretendard h-[52px] rounded-full bg-[#EEEEEE] font-semibold"
           >
             {
@@ -1557,17 +1677,11 @@ function CustomColorPicker({
   );
 }
 
-/* =====================================================
+/* =========================================================
    MAIN
-===================================================== */
+========================================================= */
 
 export default function Home() {
-  /*
-    ★ 중요
-    처음 렌더될 때 무조건 start.
-    저장된 유저여도 바로 home으로 보내지 않음.
-  */
-
   const [
     step,
     setStep,
@@ -1637,6 +1751,14 @@ export default function Home() {
     useState("B");
 
   const [
+    pose,
+    setPose,
+  ] =
+    useState<CharacterPose>(
+      "stand"
+    );
+
+  const [
     characterTab,
     setCharacterTab,
   ] =
@@ -1662,9 +1784,7 @@ export default function Home() {
     displayName,
     setDisplayName,
   ] =
-    useState(
-      "Bunnies"
-    );
+    useState("Bunnies");
 
   const [
     editingProfileName,
@@ -1731,17 +1851,13 @@ export default function Home() {
 
   const isPresetColor =
     bodyColors.some(
-      (
-        color
-      ) =>
+      (color) =>
         color.toLowerCase() ===
         bodyColor.toLowerCase()
     );
 
   /* =====================================================
-     LOAD SAVED DATA
-
-     ★ 여기서 절대 setStep("home") 안 함
+     LOAD
   ===================================================== */
 
   useEffect(() => {
@@ -1753,9 +1869,7 @@ export default function Home() {
 
       if (saved) {
         const data =
-          JSON.parse(
-            saved
-          );
+          JSON.parse(saved);
 
         if (
           data.appLanguage ===
@@ -1768,57 +1882,56 @@ export default function Home() {
           );
         }
 
-        if (
-          data.language
-        ) {
+        if (data.language) {
           setLanguage(
             data.language
           );
         }
 
-        if (
-          data.level
-        ) {
+        if (data.level) {
           setLevel(
             data.level
           );
         }
 
-        if (
-          data.goal
-        ) {
+        if (data.goal) {
           setGoal(
             data.goal
           );
         }
 
-        if (
-          data.bodyColor
-        ) {
+        if (data.bodyColor) {
           setBodyColor(
             data.bodyColor
           );
         }
 
-        if (
-          data.leftEye
-        ) {
+        if (data.leftEye) {
           setLeftEye(
             data.leftEye
           );
         }
 
-        if (
-          data.rightEye
-        ) {
+        if (data.rightEye) {
           setRightEye(
             data.rightEye
           );
         }
 
         if (
-          data.displayName
+          data.pose ===
+            "stand" ||
+          data.pose ===
+            "hi" ||
+          data.pose ===
+            "v"
         ) {
+          setPose(
+            data.pose
+          );
+        }
+
+        if (data.displayName) {
           setDisplayName(
             data.displayName
           );
@@ -1864,15 +1977,11 @@ export default function Home() {
       //
     }
 
-    setLoaded(
-      true
-    );
+    setLoaded(true);
   }, []);
 
   /* =====================================================
      SPLASH
-
-     ★ 무조건 로고를 먼저 보여준 뒤 이동
   ===================================================== */
 
   useEffect(() => {
@@ -1889,9 +1998,7 @@ export default function Home() {
           if (
             onboardingComplete
           ) {
-            setStep(
-              "home"
-            );
+            setStep("home");
           } else {
             setStep(
               "language"
@@ -1901,11 +2008,10 @@ export default function Home() {
         1500
       );
 
-    return () => {
+    return () =>
       window.clearTimeout(
         timer
       );
-    };
   }, [
     loaded,
     step,
@@ -1917,9 +2023,7 @@ export default function Home() {
   ===================================================== */
 
   useEffect(() => {
-    if (
-      !loaded
-    ) {
+    if (!loaded) {
       return;
     }
 
@@ -1930,65 +2034,61 @@ export default function Home() {
         language,
         level,
         goal,
+
         bodyColor,
         leftEye,
         rightEye,
+        pose,
+
         displayName,
+
         notifications,
         sound,
         vibration,
+
         onboardingComplete,
       })
     );
   }, [
     loaded,
+
     appLanguage,
     language,
     level,
     goal,
+
     bodyColor,
     leftEye,
     rightEye,
+    pose,
+
     displayName,
+
     notifications,
     sound,
     vibration,
+
     onboardingComplete,
   ]);
 
-  /*
-    loaded 전에도 빈 화면을 보여주지 않고
-    바로 splash 디자인을 보여주기 위해
-    별도 return null 없음.
-  */
-
   /* =====================================================
-     START / SPLASH
-
-     ★ 로고 크기 작게 수정
+     START
   ===================================================== */
 
   if (
-    step ===
-    "start"
+    step === "start"
   ) {
     return (
       <MobileFrame>
         <div className="flex flex-1 items-center justify-center">
-          <div className="flex -translate-y-4 flex-col items-center justify-center">
-            <Image
-              src="/plabla-logo-transparent.svg"
-              alt="PlaBla"
-              width={
-                170
-              }
-              height={
-                90
-              }
-              priority
-              className="h-auto w-[170px]"
-            />
-          </div>
+          <Image
+            src="/plabla-logo-transparent.svg"
+            alt="PlaBla"
+            width={135}
+            height={90}
+            priority
+            className="h-auto w-[135px]"
+          />
         </div>
       </MobileFrame>
     );
@@ -2045,9 +2145,7 @@ export default function Home() {
 
           <div className="space-y-3">
             {languages.map(
-              (
-                item
-              ) => {
+              (item) => {
                 const selected =
                   language ===
                   item.name;
@@ -2123,8 +2221,7 @@ export default function Home() {
   ===================================================== */
 
   if (
-    step ===
-    "info"
+    step === "info"
   ) {
     return (
       <MobileFrame>
@@ -2185,9 +2282,7 @@ export default function Home() {
 
           <div className="grid grid-cols-3 gap-3">
             {levels.map(
-              (
-                item
-              ) => (
+              (item) => (
                 <button
                   key={
                     item.value
@@ -2230,9 +2325,7 @@ export default function Home() {
 
           <div className="grid grid-cols-2 gap-3">
             {goals.map(
-              (
-                item
-              ) => (
+              (item) => (
                 <button
                   key={
                     item.value
@@ -2312,6 +2405,9 @@ export default function Home() {
             rightEye={
               rightEye
             }
+            pose={
+              pose
+            }
             appLanguage={
               appLanguage
             }
@@ -2372,6 +2468,9 @@ export default function Home() {
               rightEye={
                 rightEye
               }
+              pose={
+                pose
+              }
               rotate
             />
           </div>
@@ -2382,7 +2481,7 @@ export default function Home() {
             }
           </p>
 
-          <div className="mt-5 grid grid-cols-2 rounded-full bg-[#EEEEEE] p-1">
+          <div className="mt-5 grid grid-cols-3 rounded-full bg-[#EEEEEE] p-1">
             <button
               type="button"
               onClick={() =>
@@ -2397,11 +2496,7 @@ export default function Home() {
                   : ""
               }`}
             >
-              <span
-                className={
-                  selectionClass
-                }
-              >
+              <span className="font-pretendard text-[14px] font-semibold">
                 {
                   t.color
                 }
@@ -2422,13 +2517,30 @@ export default function Home() {
                   : ""
               }`}
             >
-              <span
-                className={
-                  selectionClass
-                }
-              >
+              <span className="font-pretendard text-[14px] font-semibold">
                 {
                   t.eyes
+                }
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setCharacterTab(
+                  "pose"
+                )
+              }
+              className={`rounded-full py-2.5 ${
+                characterTab ===
+                "pose"
+                  ? "bg-white shadow-sm"
+                  : ""
+              }`}
+            >
+              <span className="font-pretendard text-[14px] font-semibold">
+                {
+                  t.pose
                 }
               </span>
             </button>
@@ -2447,9 +2559,7 @@ export default function Home() {
 
               <div className="flex flex-wrap gap-4">
                 {bodyColors.map(
-                  (
-                    color
-                  ) => (
+                  (color) => (
                     <button
                       key={
                         color
@@ -2533,15 +2643,9 @@ export default function Home() {
                       : ""
                   }`}
                 >
-                  <span
-                    className={
-                      selectionClass
-                    }
-                  >
-                    {
-                      t.leftEye
-                    }
-                  </span>
+                  {
+                    t.leftEye
+                  }
                 </button>
 
                 <button
@@ -2558,15 +2662,9 @@ export default function Home() {
                       : ""
                   }`}
                 >
-                  <span
-                    className={
-                      selectionClass
-                    }
-                  >
-                    {
-                      t.rightEye
-                    }
-                  </span>
+                  {
+                    t.rightEye
+                  }
                 </button>
               </div>
 
@@ -2587,8 +2685,12 @@ export default function Home() {
                       Array.from(
                         event.target.value
                       )
-                        .slice(-1)
-                        .join("")
+                        .slice(
+                          -1
+                        )
+                        .join(
+                          ""
+                        )
                     )
                   }
                   className="font-pretendard h-16 rounded-[20px] bg-white text-center text-[24px] font-semibold outline-none"
@@ -2610,8 +2712,12 @@ export default function Home() {
                       Array.from(
                         event.target.value
                       )
-                        .slice(-1)
-                        .join("")
+                        .slice(
+                          -1
+                        )
+                        .join(
+                          ""
+                        )
                     )
                   }
                   className="font-pretendard h-16 rounded-[20px] bg-white text-center text-[24px] font-semibold outline-none"
@@ -2628,9 +2734,7 @@ export default function Home() {
 
               <div className="grid grid-cols-4 gap-2">
                 {eyeSuggestions.map(
-                  (
-                    item
-                  ) => (
+                  (item) => (
                     <button
                       key={
                         item
@@ -2658,6 +2762,125 @@ export default function Home() {
                     </button>
                   )
                 )}
+              </div>
+            </div>
+          )}
+
+          {characterTab ===
+            "pose" && (
+            <div className="mt-6">
+              <p
+                className={
+                  sectionTitleClass
+                }
+              >
+                {
+                  t.choosePose
+                }
+              </p>
+
+              <p className="font-pretendard mt-1 text-[13px] leading-5 text-[#202020]/40">
+                {
+                  t.choosePoseSub
+                }
+              </p>
+
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPose(
+                      "stand"
+                    )
+                  }
+                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
+                    pose ===
+                    "stand"
+                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                      : "border-transparent bg-white"
+                  }`}
+                >
+                  <span className="text-[27px]">
+                    🧍
+                  </span>
+
+                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
+                    {
+                      t.stand
+                    }
+                  </span>
+
+                  {pose ===
+                    "stand" && (
+                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
+                      ✓
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPose(
+                      "hi"
+                    )
+                  }
+                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
+                    pose ===
+                    "hi"
+                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                      : "border-transparent bg-white"
+                  }`}
+                >
+                  <span className="text-[27px]">
+                    👋
+                  </span>
+
+                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
+                    {
+                      t.hi
+                    }
+                  </span>
+
+                  {pose ===
+                    "hi" && (
+                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
+                      ✓
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPose(
+                      "v"
+                    )
+                  }
+                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
+                    pose ===
+                    "v"
+                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                      : "border-transparent bg-white"
+                  }`}
+                >
+                  <span className="text-[27px]">
+                    ✌️
+                  </span>
+
+                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
+                    {
+                      t.v
+                    }
+                  </span>
+
+                  {pose ===
+                    "v" && (
+                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
+                      ✓
+                    </span>
+                  )}
+                </button>
               </div>
             </div>
           )}
@@ -2707,7 +2930,7 @@ export default function Home() {
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
           <p className="font-pretendard text-[14px] text-[#202020]/40">
             {
-              t.hi
+              t.greeting
             },{" "}
             {
               displayName
@@ -2736,6 +2959,9 @@ export default function Home() {
                 }
                 rightEye={
                   rightEye
+                }
+                pose={
+                  pose
                 }
               />
             </div>
@@ -2999,7 +3225,7 @@ export default function Home() {
   }
 
   /* =====================================================
-     ENTER SPACE
+     SPACE DETAIL
   ===================================================== */
 
   if (
@@ -3134,6 +3360,9 @@ export default function Home() {
               }
               rightEye={
                 rightEye
+              }
+              pose={
+                pose
               }
             />
           </div>
@@ -3736,30 +3965,14 @@ export default function Home() {
                 value={
                   vibration
                 }
-                onChange={() => {
+                onChange={() =>
                   setVibration(
                     (
                       previous
-                    ) => {
-                      const next =
-                        !previous;
-
-                      if (
-                        next &&
-                        typeof navigator !==
-                          "undefined" &&
-                        "vibrate" in
-                          navigator
-                      ) {
-                        navigator.vibrate(
-                          80
-                        );
-                      }
-
-                      return next;
-                    }
-                  );
-                }}
+                    ) =>
+                      !previous
+                  )
+                }
               />
             </div>
           </div>
@@ -3792,7 +4005,7 @@ export default function Home() {
                 }
               </span>
 
-              <span className="text-[#202020]/30">
+              <span>
                 ›
               </span>
             </button>
@@ -3830,6 +4043,22 @@ export default function Home() {
                   null
                 );
 
+                setBodyColor(
+                  "#C7F238"
+                );
+
+                setLeftEye(
+                  "P"
+                );
+
+                setRightEye(
+                  "B"
+                );
+
+                setPose(
+                  "stand"
+                );
+
                 setCharacterReturnStep(
                   "info"
                 );
@@ -3846,7 +4075,7 @@ export default function Home() {
                 }
               </span>
 
-              <span className="text-[#202020]/30">
+              <span>
                 ›
               </span>
             </button>
@@ -3900,6 +4129,10 @@ export default function Home() {
                   "B"
                 );
 
+                setPose(
+                  "stand"
+                );
+
                 setDisplayName(
                   "Bunnies"
                 );
@@ -3923,10 +4156,6 @@ export default function Home() {
                 setCharacterReturnStep(
                   "info"
                 );
-
-                /*
-                  초기화 후에도 splash부터
-                */
 
                 setStep(
                   "start"

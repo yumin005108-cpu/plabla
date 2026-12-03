@@ -737,91 +737,238 @@ function BottomNav({
 }: {
   current: AppTab;
   appLanguage: AppLanguage;
-  onChange:
-    (tab: AppTab) => void;
+  onChange: (tab: AppTab) => void;
 }) {
   const tabs = [
     {
-      key:
-        "home" as const,
+      key: "home" as const,
       en: "Home",
       ko: "홈",
-      icon: "⌂",
     },
-
     {
-      key:
-        "space" as const,
+      key: "space" as const,
       en: "Spaces",
       ko: "공간",
-      icon: "▦",
     },
-
     {
-      key:
-        "profile" as const,
+      key: "profile" as const,
       en: "Profile",
       ko: "프로필",
-      icon: "○",
     },
-
     {
-      key:
-        "settings" as const,
+      key: "settings" as const,
       en: "Settings",
       ko: "설정",
-      icon: "⚙",
     },
   ];
 
-  return (
-    <div className="border-t border-black/[0.05] bg-white px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
-      <div className="grid grid-cols-4">
-        {tabs.map(
-          (item) => {
-            const active =
-              current ===
-              item.key;
+  function NavIcon({
+    type,
+    active,
+  }: {
+    type: AppTab;
+    active: boolean;
+  }) {
+    const color = active ? "#202020" : "#BDBDBD";
 
-            return (
-              <button
-                key={
-                  item.key
-                }
-                type="button"
-                onClick={() =>
-                  onChange(
-                    item.key
-                  )
-                }
-                className={`font-pretendard flex flex-col items-center gap-1 ${
+    if (type === "home") {
+      return (
+        <svg
+          width="27"
+          height="27"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <path
+            d="M4.5 10.5L12 4L19.5 10.5V19C19.5 19.8 18.8 20.5 18 20.5H6C5.2 20.5 4.5 19.8 4.5 19V10.5Z"
+            stroke={color}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          <path
+            d="M9 20.5V14H15V20.5"
+            stroke={color}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    }
+
+    if (type === "space") {
+      return (
+        <svg
+          width="27"
+          height="27"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          {[5.5, 12, 18.5].map((x) =>
+            [5.5, 12, 18.5].map((y) => (
+              <rect
+                key={`${x}-${y}`}
+                x={x - 2}
+                y={y - 2}
+                width="4"
+                height="4"
+                rx="1.4"
+                fill={color}
+              />
+            ))
+          )}
+        </svg>
+      );
+    }
+
+    if (type === "profile") {
+      return (
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="8.5"
+            stroke={color}
+            strokeWidth="2.2"
+          />
+
+          <circle
+            cx="12"
+            cy="9"
+            r="2.4"
+            stroke={color}
+            strokeWidth="2"
+          />
+
+          <path
+            d="M7.5 17.2C8.4 14.8 10 13.7 12 13.7C14 13.7 15.6 14.8 16.5 17.2"
+            stroke={color}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        width="29"
+        height="29"
+        viewBox="0 0 24 24"
+        fill="none"
+      >
+        <path
+          d="
+            M10.2 2.5
+            C10.4 1.8 11 1.4 11.7 1.4
+            H12.3
+            C13 1.4 13.6 1.8 13.8 2.5
+            L14.3 4
+            C14.8 4.2 15.3 4.4 15.8 4.7
+            L17.2 4
+            C17.9 3.7 18.6 3.9 19.1 4.4
+            L19.6 4.9
+            C20.1 5.4 20.3 6.1 20 6.8
+            L19.3 8.2
+            C19.6 8.7 19.8 9.2 20 9.7
+            L21.5 10.2
+            C22.2 10.4 22.6 11 22.6 11.7
+            V12.3
+            C22.6 13 22.2 13.6 21.5 13.8
+            L20 14.3
+            C19.8 14.8 19.6 15.3 19.3 15.8
+            L20 17.2
+            C20.3 17.9 20.1 18.6 19.6 19.1
+            L19.1 19.6
+            C18.6 20.1 17.9 20.3 17.2 20
+            L15.8 19.3
+            C15.3 19.6 14.8 19.8 14.3 20
+            L13.8 21.5
+            C13.6 22.2 13 22.6 12.3 22.6
+            H11.7
+            C11 22.6 10.4 22.2 10.2 21.5
+            L9.7 20
+            C9.2 19.8 8.7 19.6 8.2 19.3
+            L6.8 20
+            C6.1 20.3 5.4 20.1 4.9 19.6
+            L4.4 19.1
+            C3.9 18.6 3.7 17.9 4 17.2
+            L4.7 15.8
+            C4.4 15.3 4.2 14.8 4 14.3
+            L2.5 13.8
+            C1.8 13.6 1.4 13 1.4 12.3
+            V11.7
+            C1.4 11 1.8 10.4 2.5 10.2
+            L4 9.7
+            C4.2 9.2 4.4 8.7 4.7 8.2
+            L4 6.8
+            C3.7 6.1 3.9 5.4 4.4 4.9
+            L4.9 4.4
+            C5.4 3.9 6.1 3.7 6.8 4
+            L8.2 4.7
+            C8.7 4.4 9.2 4.2 9.7 4
+            Z
+          "
+          fill={color}
+        />
+
+        <circle
+          cx="12"
+          cy="12"
+          r="4.3"
+          fill="white"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <div className="border-t border-black/[0.04] bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-3">
+      <div className="grid grid-cols-4">
+        {tabs.map((item) => {
+          const active = current === item.key;
+
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onChange(item.key)}
+              className="flex flex-col items-center gap-[5px]"
+            >
+              <div
+                className={`flex h-[46px] w-[64px] items-center justify-center rounded-[23px] transition-all duration-200 ${
                   active
-                    ? "text-[#202020]"
-                    : "text-[#202020]/30"
+                    ? "bg-[#BFFF00]"
+                    : "bg-transparent"
                 }`}
               >
-                <div
-                  className={`flex h-8 w-11 items-center justify-center rounded-full text-[19px] ${
-                    active
-                      ? "bg-[#BFFF00]"
-                      : ""
-                  }`}
-                >
-                  {
-                    item.icon
-                  }
-                </div>
+                <NavIcon
+                  type={item.key}
+                  active={active}
+                />
+              </div>
 
-                <span className="text-[10px] font-semibold">
-                  {appLanguage ===
-                  "ko"
-                    ? item.ko
-                    : item.en}
-                </span>
-              </button>
-            );
-          }
-        )}
+              <span
+                className={`font-pretendard text-[11px] font-semibold ${
+                  active
+                    ? "text-[#202020]"
+                    : "text-[#BDBDBD]"
+                }`}
+              >
+                {appLanguage === "ko"
+                  ? item.ko
+                  : item.en}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -3892,3 +4039,4 @@ export default function Home() {
 
   return null;
 }
+

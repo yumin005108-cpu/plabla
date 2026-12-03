@@ -2,19 +2,20 @@
 
 import Image from "next/image";
 import {
-  PointerEvent as ReactPointerEvent,
   ReactNode,
+  Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
 import * as THREE from "three";
-import { Canvas, useLoader } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { Canvas, createPortal } from "@react-three/fiber";
+import { OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
+
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 /* =========================================================
    TYPES
@@ -32,6 +33,7 @@ type Step =
   | "settings";
 
 type AppTab = "home" | "space" | "profile" | "settings";
+
 type AppLanguage = "en" | "ko";
 
 type Language =
@@ -59,7 +61,9 @@ type Space =
   | "Free Talk";
 
 type CharacterTab = "color" | "eyes" | "pose";
+
 type EyeTarget = "left" | "right";
+
 type CharacterPose = "stand" | "hi" | "v";
 
 type CharacterReturnStep =
@@ -69,7 +73,7 @@ type CharacterReturnStep =
   | "settings";
 
 /* =========================================================
-   TRANSLATIONS
+   TEXT
 ========================================================= */
 
 const translations = {
@@ -140,7 +144,6 @@ const translations = {
     displayName: "Display name",
     editName: "Edit name",
     edit: "Edit",
-    manageAccount: "Manage account",
 
     learningSettings: "Learning",
     learningLanguage: "Learning language",
@@ -156,16 +159,10 @@ const translations = {
     vibration: "Vibration",
     vibrationDesc: "Haptic feedback on supported devices",
 
-    app: "App",
-
     setupAgain: "Set up my preferences again",
 
     resetAppData: "Reset app data",
     resetAppDataDesc: "Erase PlaBla settings on this device",
-
-    customColor: "Custom color",
-    customColorSub: "Preview it on your character first.",
-    select: "Select",
 
     eyeHelp:
       "Left and right are based on what you see on the screen.",
@@ -238,7 +235,6 @@ const translations = {
     displayName: "프로필 이름",
     editName: "이름 수정",
     edit: "수정",
-    manageAccount: "계정 관리",
 
     learningSettings: "학습 설정",
     learningLanguage: "학습 언어",
@@ -254,17 +250,10 @@ const translations = {
     vibration: "진동",
     vibrationDesc: "지원되는 기기에서 햅틱 피드백 사용",
 
-    app: "앱",
-
     setupAgain: "처음부터 다시 설정하기",
 
     resetAppData: "앱 데이터 초기화",
     resetAppDataDesc: "이 기기에 저장된 PlaBla 설정 삭제",
-
-    customColor: "사용자 지정 컬러",
-    customColorSub:
-      "캐릭터에 적용된 모습을 먼저 확인해보세요.",
-    select: "선택",
 
     eyeHelp:
       "왼쪽과 오른쪽은 화면에서 보이는 방향을 기준으로 해요.",
@@ -272,39 +261,29 @@ const translations = {
 };
 
 /* =========================================================
-   DATA
+   BASIC DATA
 ========================================================= */
 
-const languages: {
-  name: Language;
-  symbol: string;
-  ko: string;
-}[] = [
-  { name: "Korean", symbol: "한", ko: "한국어" },
-  { name: "English", symbol: "A", ko: "영어" },
-  { name: "Japanese", symbol: "あ", ko: "일본어" },
-  { name: "Chinese", symbol: "中", ko: "중국어" },
-  { name: "Spanish", symbol: "Ñ", ko: "스페인어" },
-  { name: "French", symbol: "É", ko: "프랑스어" },
+const languages = [
+  { name: "Korean" as Language, symbol: "한", ko: "한국어" },
+  { name: "English" as Language, symbol: "A", ko: "영어" },
+  { name: "Japanese" as Language, symbol: "あ", ko: "일본어" },
+  { name: "Chinese" as Language, symbol: "中", ko: "중국어" },
+  { name: "Spanish" as Language, symbol: "Ñ", ko: "스페인어" },
+  { name: "French" as Language, symbol: "É", ko: "프랑스어" },
 ];
 
-const levels: {
-  value: Level;
-  ko: string;
-}[] = [
-  { value: "Beginner", ko: "초급" },
-  { value: "Intermediate", ko: "중급" },
-  { value: "Advanced", ko: "고급" },
+const levels = [
+  { value: "Beginner" as Level, ko: "초급" },
+  { value: "Intermediate" as Level, ko: "중급" },
+  { value: "Advanced" as Level, ko: "고급" },
 ];
 
-const goals: {
-  value: Goal;
-  ko: string;
-}[] = [
-  { value: "Conversation", ko: "회화" },
-  { value: "Travel", ko: "여행" },
-  { value: "Study", ko: "학습" },
-  { value: "Culture", ko: "문화" },
+const goals = [
+  { value: "Conversation" as Goal, ko: "회화" },
+  { value: "Travel" as Goal, ko: "여행" },
+  { value: "Study" as Goal, ko: "학습" },
+  { value: "Culture" as Goal, ko: "문화" },
 ];
 
 const bodyColors = [
@@ -317,82 +296,46 @@ const bodyColors = [
   "#FFB58E",
 ];
 
-const eyeSuggestions = [
-  "P",
-  "B",
-  "の",
-  "中",
-  "あ",
-  "ㅎ",
-  "Ω",
-  "丸",
-];
+const eyeSuggestions = ["P", "B", "の", "中", "あ", "ㅎ", "Ω", "丸"];
 
 /* =========================================================
-   POSE DATA
+   GLB POSES
 ========================================================= */
 
 const poseData: Record<
   CharacterPose,
   {
-    obj: string;
-    mtl: string;
-
-    bodyCenterX: number;
-    bodyCenterY: number;
-    bodyCenterZ: number;
-
-    faceCenterX: number;
-    faceCenterY: number;
+    glb: string;
+    animation: string;
   }
 > = {
   stand: {
-    obj: "/mbd_character_stand.obj",
-    mtl: "/mbd_character_stand.mtl",
-
-    bodyCenterX: -27.47987,
-    bodyCenterY: 1.068474,
-    bodyCenterZ: -22.81108,
-
-    faceCenterX: -27.6644795,
-    faceCenterY: 1.3854295,
+    glb: "/mbd_character_stand.glb?v=20261203-glb6",
+    animation: "poseStand",
   },
 
   hi: {
-    obj: "/mbd_character_hi.obj",
-    mtl: "/mbd_character_hi.mtl",
-
-    bodyCenterX: -29.7049235,
-    bodyCenterY: 1.0592675,
-    bodyCenterZ: -22.81108,
-
-    faceCenterX: -29.8998135,
-    faceCenterY: 1.3854295,
+    glb: "/mbd_character_hi.glb?v=20261203-glb6",
+    animation: "poseHi",
   },
 
   v: {
-    obj: "/mbd_character_v.obj",
-    mtl: "/mbd_character_v.mtl",
-
-    bodyCenterX: -32.0496645,
-    bodyCenterY: 1.0694905,
-    bodyCenterZ: -22.81108,
-
-    faceCenterX: -32.2850685,
-    faceCenterY: 1.3854295,
+    glb: "/mbd_character_V.glb?v=20261203-glb6",
+    animation: "poseV",
   },
 };
 
-const spaces: {
-  name: Space;
-  ko: string;
-  image: string;
-  people: string;
-  description: string;
-  koDescription: string;
-}[] = [
+useGLTF.preload(poseData.stand.glb);
+useGLTF.preload(poseData.hi.glb);
+useGLTF.preload(poseData.v.glb);
+
+/* =========================================================
+   SPACES
+========================================================= */
+
+const spaces = [
   {
-    name: "Mafia",
+    name: "Mafia" as Space,
     ko: "마피아",
     image: "/mafia.png",
     people: "6 / 8",
@@ -401,7 +344,7 @@ const spaces: {
   },
 
   {
-    name: "Escape Room",
+    name: "Escape Room" as Space,
     ko: "방탈출",
     image: "/escape-room.png",
     people: "4 / 6",
@@ -410,7 +353,7 @@ const spaces: {
   },
 
   {
-    name: "Describe & Guess",
+    name: "Describe & Guess" as Space,
     ko: "설명하고 맞히기",
     image: "/describe-guess.png",
     people: "5 / 8",
@@ -419,7 +362,7 @@ const spaces: {
   },
 
   {
-    name: "Shadowing",
+    name: "Shadowing" as Space,
     ko: "쉐도잉",
     image: "/shadowing.png",
     people: "4 / 6",
@@ -428,7 +371,7 @@ const spaces: {
   },
 
   {
-    name: "Balance Game",
+    name: "Balance Game" as Space,
     ko: "밸런스 게임",
     image: "/balance-game.png",
     people: "6 / 10",
@@ -437,7 +380,7 @@ const spaces: {
   },
 
   {
-    name: "Free Talk",
+    name: "Free Talk" as Space,
     ko: "자유 대화",
     image: "/free-talk.png",
     people: "7 / 10",
@@ -447,14 +390,10 @@ const spaces: {
 ];
 
 /* =========================================================
-   UI
+   COMMON UI
 ========================================================= */
 
-function MobileFrame({
-  children,
-}: {
-  children: ReactNode;
-}) {
+function MobileFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[#F2F2F2]">
       <main className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[#F8F8F8]">
@@ -479,9 +418,7 @@ function Headline({
     return (
       <h1
         className={`text-[35px] leading-[1.28] tracking-[-0.025em] ${
-          light
-            ? "text-white"
-            : "text-[#202020]"
+          light ? "text-white" : "text-[#202020]"
         } ${className}`}
         style={{
           fontFamily: '"SOYOMaple", sans-serif',
@@ -495,10 +432,8 @@ function Headline({
 
   return (
     <h1
-      className={`font-fredoka text-[35px] font-medium leading-[1.1] tracking-[-0.01em] ${
-        light
-          ? "text-white"
-          : "text-[#202020]"
+      className={`font-fredoka text-[35px] font-medium leading-[1.1] ${
+        light ? "text-white" : "text-[#202020]"
       } ${className}`}
     >
       {children}
@@ -506,31 +441,14 @@ function Headline({
   );
 }
 
-function BackButton({
-  onClick,
-}: {
-  onClick: () => void;
-}) {
+function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="mb-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
     >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-      >
-        <path
-          d="M14.5 6.5L9 12L14.5 17.5"
-          stroke="#202020"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <span className="text-[27px] leading-none">‹</span>
     </button>
   );
 }
@@ -571,10 +489,8 @@ function Toggle({
     <button
       type="button"
       onClick={onChange}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-        value
-          ? "bg-[#BFFF00]"
-          : "bg-[#D7D7D7]"
+      className={`relative h-7 w-12 shrink-0 rounded-full ${
+        value ? "bg-[#BFFF00]" : "bg-[#D7D7D7]"
       }`}
     >
       <span
@@ -626,36 +542,27 @@ function BottomNav({
     <div className="border-t border-black/[0.05] bg-white px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
       <div className="grid grid-cols-4">
         {tabs.map((item) => {
-          const active =
-            current === item.key;
+          const active = current === item.key;
 
           return (
             <button
               key={item.key}
               type="button"
-              onClick={() =>
-                onChange(item.key)
-              }
+              onClick={() => onChange(item.key)}
               className={`font-pretendard flex flex-col items-center gap-1 ${
-                active
-                  ? "text-[#202020]"
-                  : "text-[#202020]/30"
+                active ? "text-[#202020]" : "text-[#202020]/30"
               }`}
             >
               <div
                 className={`flex h-8 w-11 items-center justify-center rounded-full text-[19px] ${
-                  active
-                    ? "bg-[#BFFF00]"
-                    : ""
+                  active ? "bg-[#BFFF00]" : ""
                 }`}
               >
                 {item.icon}
               </div>
 
               <span className="text-[10px] font-semibold">
-                {appLanguage === "ko"
-                  ? item.ko
-                  : item.en}
+                {appLanguage === "ko" ? item.ko : item.en}
               </span>
             </button>
           );
@@ -666,316 +573,70 @@ function BottomNav({
 }
 
 /* =========================================================
-   COLOR HELPERS
-========================================================= */
-
-function hsvToHex(
-  h: number,
-  s: number,
-  v: number
-) {
-  const c = v * s;
-
-  const x =
-    c *
-    (1 -
-      Math.abs(
-        ((h / 60) % 2) -
-          1
-      ));
-
-  const m = v - c;
-
-  let r = 0;
-  let g = 0;
-  let b = 0;
-
-  if (h < 60) {
-    r = c;
-    g = x;
-  } else if (h < 120) {
-    r = x;
-    g = c;
-  } else if (h < 180) {
-    g = c;
-    b = x;
-  } else if (h < 240) {
-    g = x;
-    b = c;
-  } else if (h < 300) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-
-  const toHex = (
-    value: number
-  ) =>
-    Math.round(
-      (value + m) * 255
-    )
-      .toString(16)
-      .padStart(2, "0");
-
-  return (
-    "#" +
-    toHex(r) +
-    toHex(g) +
-    toHex(b)
-  ).toUpperCase();
-}
-
-function hueToHex(
-  hue: number
-) {
-  return hsvToHex(
-    hue,
-    1,
-    1
-  );
-}
-
-function hexToHsv(
-  hex: string
-) {
-  const clean =
-    hex.replace("#", "");
-
-  const r =
-    parseInt(
-      clean.slice(0, 2),
-      16
-    ) / 255;
-
-  const g =
-    parseInt(
-      clean.slice(2, 4),
-      16
-    ) / 255;
-
-  const b =
-    parseInt(
-      clean.slice(4, 6),
-      16
-    ) / 255;
-
-  const max =
-    Math.max(r, g, b);
-
-  const min =
-    Math.min(r, g, b);
-
-  const delta =
-    max - min;
-
-  let h = 0;
-
-  if (delta !== 0) {
-    if (max === r) {
-      h =
-        60 *
-        (((g - b) /
-          delta) %
-          6);
-    } else if (max === g) {
-      h =
-        60 *
-        ((b - r) /
-          delta +
-          2);
-    } else {
-      h =
-        60 *
-        ((r - g) /
-          delta +
-          4);
-    }
-  }
-
-  if (h < 0) {
-    h += 360;
-  }
-
-  return {
-    h,
-    s:
-      max === 0
-        ? 0
-        : delta / max,
-    v: max,
-  };
-}
-
-/* =========================================================
    EYE TEXTURE
 ========================================================= */
 
-function createEyeTexture(
-  text: string
-) {
-  const canvas =
-    document.createElement(
-      "canvas"
-    );
+function createEyeTexture(text: string) {
+  const canvas = document.createElement("canvas");
 
   canvas.width = 1024;
   canvas.height = 1024;
 
-  const ctx =
-    canvas.getContext("2d");
+  const ctx = canvas.getContext("2d");
 
   if (!ctx) {
     return null;
   }
 
-  ctx.clearRect(
-    0,
-    0,
-    1024,
-    1024
-  );
+  ctx.clearRect(0, 0, 1024, 1024);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
 
-  const isLatin =
-    /^[A-Za-z0-9]$/.test(
-      text
-    );
-
-  const isJapanese =
-    /[\u3040-\u30ff]/.test(
-      text
-    );
-
-  const isChinese =
-    /[\u3400-\u9fff]/.test(
-      text
-    );
-
-  const isKorean =
-    /[\uac00-\ud7af\u3130-\u318f]/.test(
-      text
-    );
+  const isLatin = /^[A-Za-z0-9]$/.test(text);
+  const isJapanese = /[\u3040-\u30ff]/.test(text);
+  const isChinese = /[\u3400-\u9fff]/.test(text);
+  const isKorean = /[\uac00-\ud7af\u3130-\u318f]/.test(text);
 
   let fontSize = 590;
 
-  if (isLatin) {
-    fontSize = 610;
-  }
+  if (isLatin) fontSize = 610;
+  if (isJapanese) fontSize = 580;
+  if (isChinese) fontSize = 545;
+  if (isKorean) fontSize = 565;
 
-  if (isJapanese) {
-    fontSize = 580;
-  }
+  ctx.font = `650 ${fontSize}px "Pretendard Variable", Pretendard, Arial, sans-serif`;
 
-  if (isChinese) {
-    fontSize = 545;
-  }
+  ctx.fillStyle = "#272727";
 
-  if (isKorean) {
-    fontSize = 565;
-  }
+  ctx.fillText(text || " ", 512, 530);
 
-  ctx.font =
-    `650 ${fontSize}px ` +
-    `"Pretendard Variable", Pretendard, Arial, sans-serif`;
+  const texture = new THREE.CanvasTexture(canvas);
 
-  ctx.fillStyle =
-    "#272727";
-
-  ctx.strokeStyle =
-    "#272727";
-
-  ctx.lineWidth = 4;
-
-  ctx.strokeText(
-    text || " ",
-    512,
-    530
-  );
-
-  ctx.fillText(
-    text || " ",
-    512,
-    530
-  );
-
-  const texture =
-    new THREE.CanvasTexture(
-      canvas
-    );
-
-  texture.colorSpace =
-    THREE.SRGBColorSpace;
-
-  texture.minFilter =
-    THREE.LinearFilter;
-
-  texture.magFilter =
-    THREE.LinearFilter;
-
-  texture.needsUpdate =
-    true;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
 
   return texture;
 }
 
-/* =========================================================
-   EYE
-========================================================= */
-
 function Eye3D({
   text,
   position,
+  size = 0.35,
 }: {
   text: string;
-  position: [
-    number,
-    number,
-    number
-  ];
+  position: [number, number, number];
+  size?: number;
 }) {
-  const [
-    texture,
-    setTexture,
-  ] =
-    useState<
-      THREE.CanvasTexture | null
-    >(null);
+  const texture = useMemo(() => createEyeTexture(text), [text]);
 
   useEffect(() => {
-    let active = true;
-
-    async function build() {
-      await document.fonts.ready;
-
-      if (!active) {
-        return;
-      }
-
-      const next =
-        createEyeTexture(
-          text
-        );
-
-      setTexture(
-        (previous) => {
-          previous?.dispose();
-          return next;
-        }
-      );
-    }
-
-    build();
-
     return () => {
-      active = false;
+      texture?.dispose();
     };
-  }, [text]);
+  }, [texture]);
 
   if (!texture) {
     return null;
@@ -984,19 +645,10 @@ function Eye3D({
   return (
     <mesh
       position={position}
-      rotation={[
-        0,
-        Math.PI,
-        0,
-      ]}
-      renderOrder={50}
+      rotation={[0, Math.PI, 0]}
+      renderOrder={100}
     >
-      <planeGeometry
-        args={[
-          0.35,
-          0.35,
-        ]}
-      />
+      <planeGeometry args={[size, size]} />
 
       <meshBasicMaterial
         map={texture}
@@ -1014,178 +666,187 @@ function Eye3D({
 }
 
 /* =========================================================
-   CHARACTER MODEL
-
-   ★ 영상 기준 크기
-   scale = 0.64
+   GLB POSE MODEL
 ========================================================= */
 
-function CharacterModel({
+const HEAD_LEFT_EYE: [number, number, number] = [
+  0.285,
+  0.571,
+  -0.73,
+];
+
+const HEAD_RIGHT_EYE: [number, number, number] = [
+  -0.275,
+  0.571,
+  -0.73,
+];
+
+function GLBCharacterModel({
+  pose,
   bodyColor,
   leftEye,
   rightEye,
-  pose,
 }: {
+  pose: CharacterPose;
   bodyColor: string;
   leftEye: string;
   rightEye: string;
-  pose: CharacterPose;
 }) {
-  const config =
-    poseData[pose];
+  const config = poseData[pose];
 
-  const materials =
-    useLoader(
-      MTLLoader,
-      config.mtl
-    );
+  const { scene, animations } = useGLTF(config.glb);
 
-  materials.preload();
+  const outerRef = useRef<THREE.Group>(null);
 
-  const object =
-    useLoader(
-      OBJLoader,
-      config.obj,
-      (loader) => {
-        loader.setMaterials(
-          materials
-        );
+  const [modelOffset, setModelOffset] = useState<
+    [number, number, number]
+  >([0, 0, 0]);
+
+  const model = useMemo(() => {
+    const cloned = SkeletonUtils.clone(scene);
+
+    cloned.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) {
+        return;
       }
-    );
 
-  const model =
-    useMemo(() => {
-      const cloned =
-        object.clone(true);
+      const updateMaterial = (
+        material: THREE.Material
+      ) => {
+        const copy = material.clone();
 
-      cloned.traverse(
-        (child) => {
-          if (
-            !(
-              child instanceof
-              THREE.Mesh
-            )
-          ) {
-            return;
-          }
+        if (
+          copy.name === "bodyColor_Green" &&
+          "color" in copy
+        ) {
+          (
+            copy as THREE.MeshStandardMaterial
+          ).color.set(bodyColor);
 
-          const changeMaterial =
-            (
-              material:
-                THREE.Material
-            ) => {
-              const copy =
-                material.clone();
-
-              if (
-                copy.name ===
-                  "bodyColor_Green" &&
-                "color" in copy
-              ) {
-                (
-                  copy as
-                    THREE.MeshPhongMaterial
-                ).color.set(
-                  bodyColor
-                );
-              }
-
-              return copy;
-            };
-
-          if (
-            Array.isArray(
-              child.material
-            )
-          ) {
-            child.material =
-              child.material.map(
-                changeMaterial
-              );
-          } else {
-            child.material =
-              changeMaterial(
-                child.material
-              );
-          }
+          (
+            copy as THREE.MeshStandardMaterial
+          ).needsUpdate = true;
         }
+
+        return copy;
+      };
+
+      if (Array.isArray(child.material)) {
+        child.material =
+          child.material.map(updateMaterial);
+      } else {
+        child.material =
+          updateMaterial(child.material);
+      }
+
+      child.castShadow = true;
+      child.receiveShadow = true;
+    });
+
+    cloned.updateMatrixWorld(true);
+
+    return cloned;
+  }, [scene, bodyColor]);
+
+  const { actions, mixer } =
+    useAnimations(animations, model);
+
+  const head = useMemo(
+    () => model.getObjectByName("head"),
+    [model]
+  );
+
+  useLayoutEffect(() => {
+    const action = actions[config.animation];
+
+    if (!action) {
+      console.warn(
+        `[PlaBla] animation "${config.animation}" not found`,
+        Object.keys(actions)
       );
 
-      return cloned;
-    }, [
-      object,
-      bodyColor,
-    ]);
+      return;
+    }
 
-  const leftEyeX =
-    config.faceCenterX +
-    0.20;
+    Object.values(actions).forEach((otherAction) => {
+      otherAction?.stop();
+    });
 
-  const rightEyeX =
-    config.faceCenterX -
-    0.20;
+    action.reset();
+    action.enabled = true;
+    action.setEffectiveWeight(1);
+    action.setEffectiveTimeScale(1);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
 
-  const eyeY =
-    config.faceCenterY +
-    0.045;
+    mixer.setTime(action.getClip().duration);
 
-  const eyeZ =
-    -23.3995;
+    action.paused = true;
 
-  const modelOffset: [
-    number,
-    number,
-    number
-  ] = [
-    -config.bodyCenterX,
-    -config.bodyCenterY,
-    -config.bodyCenterZ,
-  ];
+    model.updateMatrixWorld(true);
 
-  return (
-    <group
-      position={[
-        0,
-        0,
-        0,
-      ]}
-      rotation={[
-        0,
-        Math.PI,
-        0,
-      ]}
+    const outer = outerRef.current;
 
-      /*
-        ★ 영상 정도의 크기
-      */
-      scale={0.64}
-    >
-      <group
-        position={
-          modelOffset
-        }
-      >
-        <primitive
-          object={model}
-        />
+    if (outer) {
+      outer.updateMatrixWorld(true);
 
+      const box =
+        new THREE.Box3().setFromObject(model, true);
+
+      if (!box.isEmpty()) {
+        const centerWorld =
+          box.getCenter(new THREE.Vector3());
+
+        const centerInOuter =
+          outer.worldToLocal(centerWorld.clone());
+
+        setModelOffset([
+          -centerInOuter.x,
+          -centerInOuter.y + 0.05,
+          -centerInOuter.z,
+        ]);
+      }
+    }
+
+    return () => {
+      action.stop();
+    };
+  }, [
+    actions,
+    mixer,
+    model,
+    config.animation,
+  ]);
+
+  const eyes =
+    head &&
+    createPortal(
+      <>
         <Eye3D
           text={leftEye}
-          position={[
-            leftEyeX,
-            eyeY,
-            eyeZ,
-          ]}
+          position={HEAD_LEFT_EYE}
+          size={0.49}
         />
 
         <Eye3D
           text={rightEye}
-          position={[
-            rightEyeX,
-            eyeY,
-            eyeZ,
-          ]}
+          position={HEAD_RIGHT_EYE}
+          size={0.49}
         />
+      </>,
+      head
+    );
+
+  return (
+    <group
+      ref={outerRef}
+      rotation={[0, Math.PI, 0]}
+      scale={0.64}
+    >
+      <group position={modelOffset}>
+        <primitive object={model} />
+        {eyes}
       </group>
     </group>
   );
@@ -1193,21 +854,6 @@ function CharacterModel({
 
 /* =========================================================
    CHARACTER VIEW
-
-   ★ 첨부한 이전 영상 기준
-
-   Camera:
-   [0, 0.18, 3.8]
-
-   FOV:
-   32
-
-   회전:
-   약 -31.5° ~ +31.5°
-
-   zoom X
-   pan X
-   위아래 X
 ========================================================= */
 
 function CharacterView({
@@ -1226,94 +872,46 @@ function CharacterView({
   return (
     <Canvas
       camera={{
-        position: [
-          0,
-          0.18,
-          3.8,
-        ],
+        position: [0, 0.18, 3.8],
         fov: 32,
       }}
       gl={{
         antialias: true,
       }}
     >
-      <ambientLight
-        intensity={2.45}
-      />
+      <ambientLight intensity={2.45} />
 
       <directionalLight
-        position={[
-          4,
-          6,
-          6,
-        ]}
+        position={[4, 6, 6]}
         intensity={2.5}
       />
 
       <directionalLight
-        position={[
-          -4,
-          2,
-          3,
-        ]}
+        position={[-4, 2, 3]}
         intensity={1.2}
       />
 
-      <CharacterModel
-        bodyColor={
-          bodyColor
-        }
-        leftEye={
-          leftEye
-        }
-        rightEye={
-          rightEye
-        }
-        pose={
-          pose
-        }
-      />
+      <Suspense fallback={null}>
+        <GLBCharacterModel
+          key={`${pose}-${bodyColor}-${leftEye}-${rightEye}`}
+          pose={pose}
+          bodyColor={bodyColor}
+          leftEye={leftEye}
+          rightEye={rightEye}
+        />
+      </Suspense>
 
       {rotate && (
         <OrbitControls
           enablePan={false}
           enableZoom={false}
-
-          /*
-            위아래 고정
-          */
-          minPolarAngle={
-            Math.PI / 2
-          }
-          maxPolarAngle={
-            Math.PI / 2
-          }
-
-          /*
-            ★ 영상처럼 좌우 약 31.5도씩
-          */
-          minAzimuthAngle={
-            -0.55
-          }
-          maxAzimuthAngle={
-            0.55
-          }
-
-          /*
-            영상처럼 살짝 위쪽 중심
-          */
-          target={[
-            0,
-            0.2,
-            0,
-          ]}
-
+          minPolarAngle={Math.PI / 2}
+          maxPolarAngle={Math.PI / 2}
+          minAzimuthAngle={-0.55}
+          maxAzimuthAngle={0.55}
+          target={[0, 0.2, 0]}
           enableDamping
           dampingFactor={0.08}
-
-          /*
-            영상처럼 천천히
-          */
           rotateSpeed={0.35}
         />
       )}
@@ -1322,655 +920,154 @@ function CharacterView({
 }
 
 /* =========================================================
-   CUSTOM COLOR PICKER
-========================================================= */
-
-function CustomColorPicker({
-  initialColor,
-  leftEye,
-  rightEye,
-  pose,
-  appLanguage,
-  onCancel,
-  onSelect,
-}: {
-  initialColor: string;
-  leftEye: string;
-  rightEye: string;
-  pose: CharacterPose;
-  appLanguage: AppLanguage;
-  onCancel: () => void;
-  onSelect: (
-    color: string
-  ) => void;
-}) {
-  const t =
-    translations[
-      appLanguage
-    ];
-
-  const initial =
-    useMemo(
-      () =>
-        hexToHsv(
-          initialColor
-        ),
-      [initialColor]
-    );
-
-  const [
-    hue,
-    setHue,
-  ] =
-    useState(
-      initial.h
-    );
-
-  const [
-    saturation,
-    setSaturation,
-  ] =
-    useState(
-      initial.s
-    );
-
-  const [
-    brightness,
-    setBrightness,
-  ] =
-    useState(
-      initial.v
-    );
-
-  const squareRef =
-    useRef<HTMLDivElement>(
-      null
-    );
-
-  const hueRef =
-    useRef<HTMLDivElement>(
-      null
-    );
-
-  const previewColor =
-    hsvToHex(
-      hue,
-      saturation,
-      brightness
-    );
-
-  function updateSquare(
-    event:
-      | ReactPointerEvent<HTMLDivElement>
-      | PointerEvent
-  ) {
-    const element =
-      squareRef.current;
-
-    if (!element) {
-      return;
-    }
-
-    const rect =
-      element.getBoundingClientRect();
-
-    const x =
-      Math.max(
-        0,
-        Math.min(
-          rect.width,
-          event.clientX -
-            rect.left
-        )
-      );
-
-    const y =
-      Math.max(
-        0,
-        Math.min(
-          rect.height,
-          event.clientY -
-            rect.top
-        )
-      );
-
-    setSaturation(
-      x /
-        rect.width
-    );
-
-    setBrightness(
-      1 -
-        y /
-          rect.height
-    );
-  }
-
-  function updateHue(
-    event:
-      | ReactPointerEvent<HTMLDivElement>
-      | PointerEvent
-  ) {
-    const element =
-      hueRef.current;
-
-    if (!element) {
-      return;
-    }
-
-    const rect =
-      element.getBoundingClientRect();
-
-    const x =
-      Math.max(
-        0,
-        Math.min(
-          rect.width,
-          event.clientX -
-            rect.left
-        )
-      );
-
-    setHue(
-      (x /
-        rect.width) *
-        360
-    );
-  }
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/25 px-4 backdrop-blur-[3px]">
-      <div className="hide-scrollbar max-h-[94dvh] w-full max-w-[390px] overflow-y-auto rounded-[30px] bg-white p-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-pretendard text-[19px] font-semibold">
-              {
-                t.customColor
-              }
-            </h3>
-
-            <p className="font-pretendard mt-1 text-[13px] text-[#202020]/40">
-              {
-                t.customColorSub
-              }
-            </p>
-          </div>
-
-          <div
-            className="h-11 w-11 rounded-full"
-            style={{
-              backgroundColor:
-                previewColor,
-            }}
-          />
-        </div>
-
-        <div className="mt-4 h-[175px] overflow-hidden rounded-[22px] bg-[#F8F8F8]">
-          <CharacterView
-            bodyColor={
-              previewColor
-            }
-            leftEye={
-              leftEye
-            }
-            rightEye={
-              rightEye
-            }
-            pose={
-              pose
-            }
-          />
-        </div>
-
-        <div
-          ref={squareRef}
-          onPointerDown={(
-            event
-          ) => {
-            event.currentTarget.setPointerCapture(
-              event.pointerId
-            );
-
-            updateSquare(
-              event
-            );
-          }}
-          onPointerMove={(
-            event
-          ) => {
-            if (
-              event.buttons ===
-              1
-            ) {
-              updateSquare(
-                event
-              );
-            }
-          }}
-          className="relative mt-4 h-[185px] touch-none overflow-hidden rounded-[20px]"
-          style={{
-            backgroundColor:
-              hueToHex(
-                hue
-              ),
-          }}
-        >
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(to right,#fff,transparent)",
-            }}
-          />
-
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(to bottom,transparent,#000)",
-            }}
-          />
-
-          <div
-            className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow"
-            style={{
-              left: `${
-                saturation *
-                100
-              }%`,
-
-              top: `${
-                (1 -
-                  brightness) *
-                100
-              }%`,
-            }}
-          />
-        </div>
-
-        <div
-          ref={hueRef}
-          onPointerDown={(
-            event
-          ) => {
-            event.currentTarget.setPointerCapture(
-              event.pointerId
-            );
-
-            updateHue(
-              event
-            );
-          }}
-          onPointerMove={(
-            event
-          ) => {
-            if (
-              event.buttons ===
-              1
-            ) {
-              updateHue(
-                event
-              );
-            }
-          }}
-          className="relative mt-4 h-7 touch-none rounded-full"
-          style={{
-            background:
-              "linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)",
-          }}
-        >
-          <div
-            className="pointer-events-none absolute top-1/2 h-9 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow"
-            style={{
-              left: `${
-                (hue /
-                  360) *
-                100
-              }%`,
-            }}
-          />
-        </div>
-
-        <div className="mt-4 flex items-center gap-3 rounded-[18px] bg-[#F6F6F6] px-4 py-3">
-          <div
-            className="h-10 w-10 rounded-full"
-            style={{
-              backgroundColor:
-                previewColor,
-            }}
-          />
-
-          <span className="font-pretendard text-[15px] font-semibold">
-            {
-              previewColor
-            }
-          </span>
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="font-pretendard h-[52px] rounded-full bg-[#EEEEEE] font-semibold"
-          >
-            {
-              t.cancel
-            }
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              onSelect(
-                previewColor
-              )
-            }
-            className="font-pretendard h-[52px] rounded-full bg-[#BFFF00] font-semibold"
-          >
-            {
-              t.select
-            }
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================
    MAIN
 ========================================================= */
 
 export default function Home() {
-  const [
-    step,
-    setStep,
-  ] =
-    useState<Step>(
-      "start"
-    );
+  const [step, setStep] = useState<Step>("start");
 
-  const [
-    appLanguage,
-    setAppLanguage,
-  ] =
-    useState<AppLanguage>(
-      "en"
-    );
+  const [appLanguage, setAppLanguage] =
+    useState<AppLanguage>("en");
 
-  const [
-    language,
-    setLanguage,
-  ] =
-    useState<
-      Language | null
-    >(null);
+  const [language, setLanguage] =
+    useState<Language | null>(null);
 
-  const [
-    level,
-    setLevel,
-  ] =
-    useState<
-      Level | null
-    >(null);
+  const [level, setLevel] =
+    useState<Level | null>(null);
 
-  const [
-    goal,
-    setGoal,
-  ] =
-    useState<
-      Goal | null
-    >(null);
+  const [goal, setGoal] =
+    useState<Goal | null>(null);
 
-  const [
-    space,
-    setSpace,
-  ] =
-    useState<
-      Space | null
-    >(null);
+  const [space, setSpace] =
+    useState<Space | null>(null);
 
-  const [
-    bodyColor,
-    setBodyColor,
-  ] =
-    useState(
-      "#C7F238"
-    );
+  const [bodyColor, setBodyColor] =
+    useState("#C7F238");
 
-  const [
-    leftEye,
-    setLeftEye,
-  ] =
+  const [leftEye, setLeftEye] =
     useState("P");
 
-  const [
-    rightEye,
-    setRightEye,
-  ] =
+  const [rightEye, setRightEye] =
     useState("B");
 
-  const [
-    pose,
-    setPose,
-  ] =
-    useState<CharacterPose>(
-      "stand"
-    );
+  const [pose, setPose] =
+    useState<CharacterPose>("stand");
 
-  const [
-    characterTab,
-    setCharacterTab,
-  ] =
-    useState<CharacterTab>(
-      "color"
-    );
+  const [characterTab, setCharacterTab] =
+    useState<CharacterTab>("color");
 
-  const [
-    eyeTarget,
-    setEyeTarget,
-  ] =
-    useState<EyeTarget>(
-      "left"
-    );
+  const [eyeTarget, setEyeTarget] =
+    useState<EyeTarget>("left");
 
-  const [
-    showColorPicker,
-    setShowColorPicker,
-  ] =
-    useState(false);
-
-  const [
-    displayName,
-    setDisplayName,
-  ] =
+  const [displayName, setDisplayName] =
     useState("Bunnies");
 
   const [
     editingProfileName,
     setEditingProfileName,
-  ] =
-    useState(false);
+  ] = useState(false);
 
   const profileNameInputRef =
-    useRef<HTMLInputElement>(
-      null
-    );
+    useRef<HTMLInputElement>(null);
 
-  const [
-    notifications,
-    setNotifications,
-  ] =
+  const [notifications, setNotifications] =
     useState(true);
 
-  const [
-    sound,
-    setSound,
-  ] =
+  const [sound, setSound] =
     useState(true);
 
-  const [
-    vibration,
-    setVibration,
-  ] =
+  const [vibration, setVibration] =
     useState(true);
 
   const [
     onboardingComplete,
     setOnboardingComplete,
-  ] =
-    useState(false);
+  ] = useState(false);
 
-  const [
-    loaded,
-    setLoaded,
-  ] =
+  const [loaded, setLoaded] =
     useState(false);
 
   const [
     characterReturnStep,
     setCharacterReturnStep,
   ] =
-    useState<CharacterReturnStep>(
-      "info"
-    );
+    useState<CharacterReturnStep>("info");
 
-  const t =
-    translations[
-      appLanguage
-    ];
-
-  const bodyClass =
-    "font-pretendard text-[15px] font-normal leading-6 tracking-[-0.01em]";
-
-  const sectionTitleClass =
-    "font-pretendard text-[17px] font-semibold tracking-[-0.01em] text-[#202020]";
-
-  const selectionClass =
-    "font-pretendard text-[16px] font-semibold tracking-[-0.01em] text-[#202020]";
-
-  const isPresetColor =
-    bodyColors.some(
-      (color) =>
-        color.toLowerCase() ===
-        bodyColor.toLowerCase()
-    );
-
-  /* =====================================================
-     LOAD
-  ===================================================== */
+  const t = translations[appLanguage];
 
   useEffect(() => {
     try {
       const saved =
-        localStorage.getItem(
-          "plabla-settings"
-        );
+        localStorage.getItem("plabla-settings");
 
       if (saved) {
-        const data =
-          JSON.parse(saved);
+        const data = JSON.parse(saved);
 
         if (
-          data.appLanguage ===
-            "ko" ||
-          data.appLanguage ===
-            "en"
+          data.appLanguage === "ko" ||
+          data.appLanguage === "en"
         ) {
-          setAppLanguage(
-            data.appLanguage
-          );
+          setAppLanguage(data.appLanguage);
         }
 
         if (data.language) {
-          setLanguage(
-            data.language
-          );
+          setLanguage(data.language);
         }
 
         if (data.level) {
-          setLevel(
-            data.level
-          );
+          setLevel(data.level);
         }
 
         if (data.goal) {
-          setGoal(
-            data.goal
-          );
+          setGoal(data.goal);
         }
 
         if (data.bodyColor) {
-          setBodyColor(
-            data.bodyColor
-          );
+          setBodyColor(data.bodyColor);
         }
 
         if (data.leftEye) {
-          setLeftEye(
-            data.leftEye
-          );
+          setLeftEye(data.leftEye);
         }
 
         if (data.rightEye) {
-          setRightEye(
-            data.rightEye
-          );
+          setRightEye(data.rightEye);
         }
 
         if (
-          data.pose ===
-            "stand" ||
-          data.pose ===
-            "hi" ||
-          data.pose ===
-            "v"
+          data.pose === "stand" ||
+          data.pose === "hi" ||
+          data.pose === "v"
         ) {
-          setPose(
-            data.pose
-          );
+          setPose(data.pose);
         }
 
         if (data.displayName) {
-          setDisplayName(
-            data.displayName
-          );
+          setDisplayName(data.displayName);
         }
 
         if (
-          typeof data.notifications ===
-          "boolean"
+          typeof data.notifications === "boolean"
         ) {
-          setNotifications(
-            data.notifications
-          );
+          setNotifications(data.notifications);
         }
 
         if (
-          typeof data.sound ===
-          "boolean"
+          typeof data.sound === "boolean"
         ) {
-          setSound(
-            data.sound
-          );
+          setSound(data.sound);
         }
 
         if (
-          typeof data.vibration ===
-          "boolean"
+          typeof data.vibration === "boolean"
         ) {
-          setVibration(
-            data.vibration
-          );
+          setVibration(data.vibration);
         }
 
         if (
-          data.onboardingComplete ===
-          true
+          data.onboardingComplete === true
         ) {
-          setOnboardingComplete(
-            true
-          );
+          setOnboardingComplete(true);
         }
       }
     } catch {
@@ -1979,10 +1076,6 @@ export default function Home() {
 
     setLoaded(true);
   }, []);
-
-  /* =====================================================
-     SPLASH
-  ===================================================== */
 
   useEffect(() => {
     if (
@@ -1993,34 +1086,21 @@ export default function Home() {
     }
 
     const timer =
-      window.setTimeout(
-        () => {
-          if (
-            onboardingComplete
-          ) {
-            setStep("home");
-          } else {
-            setStep(
-              "language"
-            );
-          }
-        },
-        1500
-      );
+      window.setTimeout(() => {
+        if (onboardingComplete) {
+          setStep("home");
+        } else {
+          setStep("language");
+        }
+      }, 1500);
 
     return () =>
-      window.clearTimeout(
-        timer
-      );
+      window.clearTimeout(timer);
   }, [
     loaded,
     step,
     onboardingComplete,
   ]);
-
-  /* =====================================================
-     SAVE
-  ===================================================== */
 
   useEffect(() => {
     if (!loaded) {
@@ -2071,13 +1151,7 @@ export default function Home() {
     onboardingComplete,
   ]);
 
-  /* =====================================================
-     START
-  ===================================================== */
-
-  if (
-    step === "start"
-  ) {
+  if (step === "start") {
     return (
       <MobileFrame>
         <div className="flex flex-1 items-center justify-center">
@@ -2094,792 +1168,450 @@ export default function Home() {
     );
   }
 
-  /* =====================================================
-     LANGUAGE
-  ===================================================== */
-
-  if (
-    step ===
-    "language"
-  ) {
+  if (step === "language") {
     return (
       <MobileFrame>
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-10">
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
           >
             {t.chooseLanguage
               .split("\n")
-              .map(
-                (
-                  line,
-                  index
-                ) => (
-                  <span
-                    key={
-                      index
-                    }
-                  >
-                    {
-                      line
-                    }
+              .map((line, index) => (
+                <span key={index}>
+                  {line}
 
-                    {index ===
-                      0 && (
-                      <br />
-                    )}
-                  </span>
-                )
-              )}
+                  {index === 0 && <br />}
+                </span>
+              ))}
           </Headline>
 
-          <p
-            className={`${bodyClass} mb-7 mt-3 text-[#202020]/45`}
-          >
-            {
-              t.chooseLanguageSub
-            }
+          <p className="mt-3 text-[14px] text-[#202020]/40">
+            {t.chooseLanguageSub}
           </p>
 
-          <div className="space-y-3">
-            {languages.map(
-              (item) => {
-                const selected =
-                  language ===
-                  item.name;
+          <div className="mt-7 space-y-3">
+            {languages.map((item) => {
+              const selected =
+                language === item.name;
 
-                return (
-                  <button
-                    key={
-                      item.name
-                    }
-                    type="button"
-                    onClick={() =>
-                      setLanguage(
-                        item.name
-                      )
-                    }
-                    className={`flex h-[68px] w-full items-center gap-4 rounded-[22px] border-2 px-4 ${
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() =>
+                    setLanguage(item.name)
+                  }
+                  className={`flex h-[68px] w-full items-center gap-4 rounded-[22px] border-2 px-4 ${
+                    selected
+                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                      : "border-transparent bg-white"
+                  }`}
+                >
+                  <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-full text-[18px] font-semibold ${
                       selected
-                        ? "border-[#BFFF00] bg-[#F7FFE5]"
-                        : "border-transparent bg-white"
+                        ? "bg-[#BFFF00]"
+                        : "bg-[#F1F1F1]"
                     }`}
                   >
-                    <div
-                      className={`font-pretendard flex h-11 w-11 items-center justify-center rounded-full text-[18px] font-semibold ${
-                        selected
-                          ? "bg-[#BFFF00]"
-                          : "bg-[#F1F1F1]"
-                      }`}
-                    >
-                      {
-                        item.symbol
-                      }
-                    </div>
+                    {item.symbol}
+                  </div>
 
-                    <span
-                      className={
-                        selectionClass
-                      }
-                    >
-                      {appLanguage ===
-                      "ko"
-                        ? item.ko
-                        : item.name}
-                    </span>
-                  </button>
-                );
-              }
-            )}
+                  <span className="font-pretendard text-[16px] font-semibold">
+                    {appLanguage === "ko"
+                      ? item.ko
+                      : item.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div className="px-6 pb-6 pt-4">
           <BottomButton
-            disabled={
-              !language
-            }
+            disabled={!language}
             onClick={() =>
-              setStep(
-                "info"
-              )
+              setStep("info")
             }
           >
-            {
-              t.next
-            }
+            {t.next}
           </BottomButton>
         </div>
       </MobileFrame>
     );
   }
 
-  /* =====================================================
-     INFO
-  ===================================================== */
-
-  if (
-    step === "info"
-  ) {
+  if (step === "info") {
     return (
       <MobileFrame>
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
           <BackButton
             onClick={() =>
-              setStep(
-                "language"
-              )
+              setStep("language")
             }
           />
 
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
           >
             {t.tellUs
               .split("\n")
-              .map(
-                (
-                  line,
-                  index
-                ) => (
-                  <span
-                    key={
-                      index
-                    }
-                  >
-                    {
-                      line
-                    }
+              .map((line, index) => (
+                <span key={index}>
+                  {line}
 
-                    {index ===
-                      0 && (
-                      <br />
-                    )}
-                  </span>
-                )
-              )}
+                  {index === 0 && <br />}
+                </span>
+              ))}
           </Headline>
 
-          <p
-            className={`${bodyClass} mb-8 mt-3 text-[#202020]/45`}
-          >
-            {
-              t.tellUsSub
-            }
+          <p className="mt-3 text-[14px] text-[#202020]/40">
+            {t.tellUsSub}
           </p>
 
-          <p
-            className={`${sectionTitleClass} mb-3`}
-          >
-            {
-              t.yourLevel
-            }
-          </p>
+          <h2 className="mt-8 font-pretendard text-[17px] font-semibold">
+            {t.yourLevel}
+          </h2>
 
-          <div className="grid grid-cols-3 gap-3">
-            {levels.map(
-              (item) => (
-                <button
-                  key={
-                    item.value
-                  }
-                  type="button"
-                  onClick={() =>
-                    setLevel(
-                      item.value
-                    )
-                  }
-                  className={`h-[76px] rounded-[22px] border-2 ${
-                    level ===
-                    item.value
-                      ? "border-[#BFFF00] bg-[#F7FFE5]"
-                      : "border-transparent bg-white"
-                  }`}
-                >
-                  <span
-                    className={
-                      selectionClass
-                    }
-                  >
-                    {appLanguage ===
-                    "ko"
-                      ? item.ko
-                      : item.value}
-                  </span>
-                </button>
-              )
-            )}
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {levels.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() =>
+                  setLevel(item.value)
+                }
+                className={`h-[72px] rounded-[20px] border-2 font-pretendard text-[14px] font-semibold ${
+                  level === item.value
+                    ? "border-[#BFFF00] bg-[#F7FFE5]"
+                    : "border-transparent bg-white"
+                }`}
+              >
+                {appLanguage === "ko"
+                  ? item.ko
+                  : item.value}
+              </button>
+            ))}
           </div>
 
-          <p
-            className={`${sectionTitleClass} mb-3 mt-8`}
-          >
-            {
-              t.learningGoal
-            }
-          </p>
+          <h2 className="mt-8 font-pretendard text-[17px] font-semibold">
+            {t.learningGoal}
+          </h2>
 
-          <div className="grid grid-cols-2 gap-3">
-            {goals.map(
-              (item) => (
-                <button
-                  key={
-                    item.value
-                  }
-                  type="button"
-                  onClick={() =>
-                    setGoal(
-                      item.value
-                    )
-                  }
-                  className={`h-[76px] rounded-[22px] border-2 ${
-                    goal ===
-                    item.value
-                      ? "border-[#BFFF00] bg-[#F7FFE5]"
-                      : "border-transparent bg-white"
-                  }`}
-                >
-                  <span
-                    className={
-                      selectionClass
-                    }
-                  >
-                    {appLanguage ===
-                    "ko"
-                      ? item.ko
-                      : item.value}
-                  </span>
-                </button>
-              )
-            )}
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {goals.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() =>
+                  setGoal(item.value)
+                }
+                className={`h-[72px] rounded-[20px] border-2 font-pretendard text-[14px] font-semibold ${
+                  goal === item.value
+                    ? "border-[#BFFF00] bg-[#F7FFE5]"
+                    : "border-transparent bg-white"
+                }`}
+              >
+                {appLanguage === "ko"
+                  ? item.ko
+                  : item.value}
+              </button>
+            ))}
           </div>
         </div>
 
         <div className="px-6 pb-6 pt-4">
           <BottomButton
-            disabled={
-              !level ||
-              !goal
-            }
+            disabled={!level || !goal}
             onClick={() => {
-              setCharacterReturnStep(
-                "info"
-              );
-
-              setStep(
-                "character"
-              );
+              setCharacterReturnStep("info");
+              setStep("character");
             }}
           >
-            {
-              t.next
-            }
+            {t.next}
           </BottomButton>
         </div>
       </MobileFrame>
     );
   }
 
-  /* =====================================================
-     CHARACTER
-  ===================================================== */
-
-  if (
-    step ===
-    "character"
-  ) {
+  if (step === "character") {
     return (
       <MobileFrame>
-        {showColorPicker && (
-          <CustomColorPicker
-            initialColor={
-              bodyColor
-            }
-            leftEye={
-              leftEye
-            }
-            rightEye={
-              rightEye
-            }
-            pose={
-              pose
-            }
-            appLanguage={
-              appLanguage
-            }
-            onCancel={() =>
-              setShowColorPicker(
-                false
-              )
-            }
-            onSelect={(
-              color
-            ) => {
-              setBodyColor(
-                color
-              );
-
-              setShowColorPicker(
-                false
-              );
-            }}
-          />
-        )}
-
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
           <BackButton
             onClick={() =>
-              setStep(
-                characterReturnStep
-              )
+              setStep(characterReturnStep)
             }
           />
 
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
           >
-            {
-              t.makeItYours
-            }
+            {t.makeItYours}
           </Headline>
 
-          <p
-            className={`${bodyClass} mt-3 text-[#202020]/45`}
-          >
-            {
-              t.createCharacter
-            }
+          <p className="mt-3 text-[14px] text-[#202020]/40">
+            {t.createCharacter}
           </p>
 
           <div className="mt-5 h-[300px] overflow-hidden rounded-[30px] bg-white">
             <CharacterView
-              bodyColor={
-                bodyColor
-              }
-              leftEye={
-                leftEye
-              }
-              rightEye={
-                rightEye
-              }
-              pose={
-                pose
-              }
+              key={`editor-${pose}-${bodyColor}-${leftEye}-${rightEye}`}
+              bodyColor={bodyColor}
+              leftEye={leftEye}
+              rightEye={rightEye}
+              pose={pose}
               rotate
             />
           </div>
 
-          <p className="font-pretendard mt-2 text-center text-[12px] text-[#202020]/30">
-            {
-              t.dragRotate
-            }
+          <p className="mt-2 text-center text-[12px] text-[#202020]/30">
+            {t.dragRotate}
           </p>
 
           <div className="mt-5 grid grid-cols-3 rounded-full bg-[#EEEEEE] p-1">
             <button
               type="button"
               onClick={() =>
-                setCharacterTab(
-                  "color"
-                )
+                setCharacterTab("color")
               }
-              className={`rounded-full py-2.5 ${
-                characterTab ===
-                "color"
+              className={`rounded-full py-2.5 font-pretendard text-[14px] font-semibold ${
+                characterTab === "color"
                   ? "bg-white shadow-sm"
                   : ""
               }`}
             >
-              <span className="font-pretendard text-[14px] font-semibold">
-                {
-                  t.color
-                }
-              </span>
+              {t.color}
             </button>
 
             <button
               type="button"
               onClick={() =>
-                setCharacterTab(
-                  "eyes"
-                )
+                setCharacterTab("eyes")
               }
-              className={`rounded-full py-2.5 ${
-                characterTab ===
-                "eyes"
+              className={`rounded-full py-2.5 font-pretendard text-[14px] font-semibold ${
+                characterTab === "eyes"
                   ? "bg-white shadow-sm"
                   : ""
               }`}
             >
-              <span className="font-pretendard text-[14px] font-semibold">
-                {
-                  t.eyes
-                }
-              </span>
+              {t.eyes}
             </button>
 
             <button
               type="button"
               onClick={() =>
-                setCharacterTab(
-                  "pose"
-                )
+                setCharacterTab("pose")
               }
-              className={`rounded-full py-2.5 ${
-                characterTab ===
-                "pose"
+              className={`rounded-full py-2.5 font-pretendard text-[14px] font-semibold ${
+                characterTab === "pose"
                   ? "bg-white shadow-sm"
                   : ""
               }`}
             >
-              <span className="font-pretendard text-[14px] font-semibold">
-                {
-                  t.pose
-                }
-              </span>
+              {t.pose}
             </button>
           </div>
 
-          {characterTab ===
-            "color" && (
+          {characterTab === "color" && (
             <div className="mt-6">
-              <p
-                className={`${sectionTitleClass} mb-4`}
-              >
-                {
-                  t.bodyColor
-                }
-              </p>
+              <h3 className="font-pretendard text-[17px] font-semibold">
+                {t.bodyColor}
+              </h3>
 
-              <div className="flex flex-wrap gap-4">
-                {bodyColors.map(
-                  (color) => (
-                    <button
-                      key={
-                        color
-                      }
-                      type="button"
-                      onClick={() =>
-                        setBodyColor(
-                          color
-                        )
-                      }
-                      className={`h-12 w-12 rounded-full ${
-                        bodyColor ===
-                        color
-                          ? "ring-2 ring-[#202020] ring-offset-2"
-                          : ""
-                      }`}
-                      style={{
-                        backgroundColor:
-                          color,
-                      }}
-                    />
-                  )
-                )}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowColorPicker(
-                      true
-                    )
-                  }
-                  className={`flex h-12 w-12 items-center justify-center rounded-full ${
-                    !isPresetColor
-                      ? "ring-2 ring-[#202020] ring-offset-2"
-                      : ""
-                  }`}
-                  style={{
-                    background:
-                      "conic-gradient(#f55,#fd3,#5f8,#4df,#57f,#b5f,#f6c,#f55)",
-                  }}
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white font-semibold">
-                    +
-                  </span>
-                </button>
+              <div className="mt-4 flex flex-wrap gap-4">
+                {bodyColors.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() =>
+                      setBodyColor(color)
+                    }
+                    className={`h-12 w-12 rounded-full ${
+                      bodyColor === color
+                        ? "ring-2 ring-[#202020] ring-offset-2"
+                        : ""
+                    }`}
+                    style={{
+                      backgroundColor: color,
+                    }}
+                  />
+                ))}
               </div>
             </div>
           )}
 
-          {characterTab ===
-            "eyes" && (
+          {characterTab === "eyes" && (
             <div className="mt-6">
-              <p
-                className={
-                  sectionTitleClass
-                }
-              >
-                {
-                  t.eyes
-                }
-              </p>
-
-              <p className="font-pretendard mt-1 text-[13px] text-[#202020]/40">
-                {
-                  t.eyeHelp
-                }
+              <p className="font-pretendard text-[13px] text-[#202020]/40">
+                {t.eyeHelp}
               </p>
 
               <div className="mt-4 grid grid-cols-2 rounded-[20px] bg-[#ECECEC] p-1">
                 <button
                   type="button"
                   onClick={() =>
-                    setEyeTarget(
-                      "left"
-                    )
+                    setEyeTarget("left")
                   }
-                  className={`rounded-[17px] py-2.5 ${
-                    eyeTarget ===
-                    "left"
+                  className={`rounded-[17px] py-2.5 font-pretendard text-[14px] font-semibold ${
+                    eyeTarget === "left"
                       ? "bg-white shadow-sm"
                       : ""
                   }`}
                 >
-                  {
-                    t.leftEye
-                  }
+                  {t.leftEye}
                 </button>
 
                 <button
                   type="button"
                   onClick={() =>
-                    setEyeTarget(
-                      "right"
-                    )
+                    setEyeTarget("right")
                   }
-                  className={`rounded-[17px] py-2.5 ${
-                    eyeTarget ===
-                    "right"
+                  className={`rounded-[17px] py-2.5 font-pretendard text-[14px] font-semibold ${
+                    eyeTarget === "right"
                       ? "bg-white shadow-sm"
                       : ""
                   }`}
                 >
-                  {
-                    t.rightEye
-                  }
+                  {t.rightEye}
                 </button>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <input
-                  value={
-                    leftEye
-                  }
+                  value={leftEye}
                   onFocus={() =>
-                    setEyeTarget(
-                      "left"
-                    )
+                    setEyeTarget("left")
                   }
-                  onChange={(
-                    event
-                  ) =>
+                  onChange={(event) =>
                     setLeftEye(
                       Array.from(
                         event.target.value
                       )
-                        .slice(
-                          -1
-                        )
-                        .join(
-                          ""
-                        )
+                        .slice(-1)
+                        .join("")
                     )
                   }
                   className="font-pretendard h-16 rounded-[20px] bg-white text-center text-[24px] font-semibold outline-none"
                 />
 
                 <input
-                  value={
-                    rightEye
-                  }
+                  value={rightEye}
                   onFocus={() =>
-                    setEyeTarget(
-                      "right"
-                    )
+                    setEyeTarget("right")
                   }
-                  onChange={(
-                    event
-                  ) =>
+                  onChange={(event) =>
                     setRightEye(
                       Array.from(
                         event.target.value
                       )
-                        .slice(
-                          -1
-                        )
-                        .join(
-                          ""
-                        )
+                        .slice(-1)
+                        .join("")
                     )
                   }
                   className="font-pretendard h-16 rounded-[20px] bg-white text-center text-[24px] font-semibold outline-none"
                 />
               </div>
 
-              <p
-                className={`${sectionTitleClass} mb-3 mt-6`}
-              >
-                {
-                  t.suggestions
-                }
-              </p>
+              <h3 className="mt-6 font-pretendard text-[17px] font-semibold">
+                {t.suggestions}
+              </h3>
 
-              <div className="grid grid-cols-4 gap-2">
-                {eyeSuggestions.map(
-                  (item) => (
-                    <button
-                      key={
-                        item
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {eyeSuggestions.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      if (
+                        eyeTarget === "left"
+                      ) {
+                        setLeftEye(item);
+                      } else {
+                        setRightEye(item);
                       }
-                      type="button"
-                      onClick={() => {
-                        if (
-                          eyeTarget ===
-                          "left"
-                        ) {
-                          setLeftEye(
-                            item
-                          );
-                        } else {
-                          setRightEye(
-                            item
-                          );
-                        }
-                      }}
-                      className="font-pretendard h-14 rounded-[18px] bg-white text-[20px] font-semibold"
-                    >
-                      {
-                        item
-                      }
-                    </button>
-                  )
-                )}
+                    }}
+                    className="font-pretendard h-14 rounded-[18px] bg-white text-[20px] font-semibold"
+                  >
+                    {item}
+                  </button>
+                ))}
               </div>
             </div>
           )}
 
-          {characterTab ===
-            "pose" && (
+          {characterTab === "pose" && (
             <div className="mt-6">
-              <p
-                className={
-                  sectionTitleClass
-                }
-              >
-                {
-                  t.choosePose
-                }
-              </p>
+              <h3 className="font-pretendard text-[17px] font-semibold">
+                {t.choosePose}
+              </h3>
 
-              <p className="font-pretendard mt-1 text-[13px] leading-5 text-[#202020]/40">
-                {
-                  t.choosePoseSub
-                }
+              <p className="mt-1 font-pretendard text-[13px] text-[#202020]/40">
+                {t.choosePoseSub}
               </p>
 
               <div className="mt-5 grid grid-cols-3 gap-3">
                 <button
                   type="button"
                   onClick={() =>
-                    setPose(
-                      "stand"
-                    )
+                    setPose("stand")
                   }
-                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
-                    pose ===
-                    "stand"
-                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                  className={`h-[94px] rounded-[22px] border-2 font-pretendard ${
+                    pose === "stand"
+                      ? "border-[#BFFF00] bg-[#BFFF00]"
                       : "border-transparent bg-white"
                   }`}
                 >
-                  <span className="text-[27px]">
+                  <div className="text-[25px]">
                     🧍
-                  </span>
+                  </div>
 
-                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
-                    {
-                      t.stand
-                    }
-                  </span>
-
-                  {pose ===
-                    "stand" && (
-                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
-                      ✓
-                    </span>
-                  )}
+                  <div className="mt-2 text-[14px] font-semibold">
+                    {t.stand}
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() =>
-                    setPose(
-                      "hi"
-                    )
+                    setPose("hi")
                   }
-                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
-                    pose ===
-                    "hi"
-                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                  className={`h-[94px] rounded-[22px] border-2 font-pretendard ${
+                    pose === "hi"
+                      ? "border-[#BFFF00] bg-[#BFFF00]"
                       : "border-transparent bg-white"
                   }`}
                 >
-                  <span className="text-[27px]">
+                  <div className="text-[25px]">
                     👋
-                  </span>
+                  </div>
 
-                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
-                    {
-                      t.hi
-                    }
-                  </span>
-
-                  {pose ===
-                    "hi" && (
-                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
-                      ✓
-                    </span>
-                  )}
+                  <div className="mt-2 text-[14px] font-semibold">
+                    {t.hi}
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() =>
-                    setPose(
-                      "v"
-                    )
+                    setPose("v")
                   }
-                  className={`relative flex h-[92px] flex-col items-center justify-center rounded-[22px] border-2 ${
-                    pose ===
-                    "v"
-                      ? "border-[#BFFF00] bg-[#F7FFE5]"
+                  className={`h-[94px] rounded-[22px] border-2 font-pretendard ${
+                    pose === "v"
+                      ? "border-[#BFFF00] bg-[#BFFF00]"
                       : "border-transparent bg-white"
                   }`}
                 >
-                  <span className="text-[27px]">
+                  <div className="text-[25px]">
                     ✌️
-                  </span>
+                  </div>
 
-                  <span className="font-pretendard mt-2 text-[13px] font-semibold">
-                    {
-                      t.v
-                    }
-                  </span>
-
-                  {pose ===
-                    "v" && (
-                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#BFFF00] text-[10px] font-bold">
-                      ✓
-                    </span>
-                  )}
+                  <div className="mt-2 text-[14px] font-semibold">
+                    {t.v}
+                  </div>
                 </button>
               </div>
             </div>
@@ -2891,20 +1623,13 @@ export default function Home() {
                 if (
                   !onboardingComplete
                 ) {
-                  setOnboardingComplete(
-                    true
-                  );
-
-                  setStep(
-                    "home"
-                  );
+                  setOnboardingComplete(true);
+                  setStep("home");
 
                   return;
                 }
 
-                setStep(
-                  characterReturnStep
-                );
+                setStep(characterReturnStep);
               }}
             >
               {onboardingComplete
@@ -2917,69 +1642,41 @@ export default function Home() {
     );
   }
 
-  /* =====================================================
-     HOME
-  ===================================================== */
-
-  if (
-    step ===
-    "home"
-  ) {
+  if (step === "home") {
     return (
       <MobileFrame>
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
           <p className="font-pretendard text-[14px] text-[#202020]/40">
-            {
-              t.greeting
-            },{" "}
-            {
-              displayName
-            }
+            {t.greeting}, {displayName}
           </p>
 
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
             className="mt-1"
           >
-            {
-              t.readyToTalk
-            }
+            {t.readyToTalk}
           </Headline>
 
           <div className="mt-6 overflow-hidden rounded-[28px] bg-white">
             <div className="h-[230px]">
               <CharacterView
-                bodyColor={
-                  bodyColor
-                }
-                leftEye={
-                  leftEye
-                }
-                rightEye={
-                  rightEye
-                }
-                pose={
-                  pose
-                }
+                key={`home-${pose}-${bodyColor}-${leftEye}-${rightEye}`}
+                bodyColor={bodyColor}
+                leftEye={leftEye}
+                rightEye={rightEye}
+                pose={pose}
               />
             </div>
 
             <div className="px-5 pb-5">
               <p className="font-pretendard text-[13px] text-[#202020]/40">
-                {
-                  t.learning
-                }
+                {t.learning}
               </p>
 
-              <p className="font-pretendard mt-1 text-[16px] font-semibold">
-                {appLanguage ===
-                "ko"
+              <p className="mt-1 font-pretendard text-[16px] font-semibold">
+                {appLanguage === "ko"
                   ? languages.find(
-                      (
-                        item
-                      ) =>
+                      (item) =>
                         item.name ===
                         language
                     )?.ko
@@ -2987,12 +1684,9 @@ export default function Home() {
 
                 {" · "}
 
-                {appLanguage ===
-                "ko"
+                {appLanguage === "ko"
                   ? levels.find(
-                      (
-                        item
-                      ) =>
+                      (item) =>
                         item.value ===
                         level
                     )?.ko
@@ -3002,243 +1696,148 @@ export default function Home() {
           </div>
 
           <div className="mt-7 flex items-center justify-between">
-            <h2
-              className={
-                sectionTitleClass
-              }
-            >
-              {
-                t.jumpIntoSpace
-              }
+            <h2 className="font-pretendard text-[17px] font-semibold">
+              {t.jumpIntoSpace}
             </h2>
 
             <button
               type="button"
               onClick={() =>
-                setStep(
-                  "space"
-                )
+                setStep("space")
               }
               className="font-pretendard text-[13px] font-semibold text-[#202020]/40"
             >
-              {
-                t.seeAll
-              }
+              {t.seeAll}
             </button>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3">
             {spaces
-              .slice(
-                0,
-                2
-              )
-              .map(
-                (
-                  item
-                ) => (
-                  <button
-                    key={
-                      item.name
-                    }
-                    type="button"
-                    onClick={() => {
-                      setSpace(
-                        item.name
-                      );
-
-                      setStep(
-                        "landscape"
-                      );
-                    }}
-                    className="overflow-hidden rounded-[22px] bg-white text-left"
-                  >
-                    <div className="relative h-[110px]">
-                      <Image
-                        src={
-                          item.image
-                        }
-                        alt={
-                          item.name
-                        }
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-
-                    <div className="px-4 py-3">
-                      <p className="font-pretendard text-[14px] font-semibold">
-                        {appLanguage ===
-                        "ko"
-                          ? item.ko
-                          : item.name}
-                      </p>
-                    </div>
-                  </button>
-                )
-              )}
-          </div>
-        </div>
-
-        <BottomNav
-          current="home"
-          appLanguage={
-            appLanguage
-          }
-          onChange={(
-            tab
-          ) =>
-            setStep(
-              tab
-            )
-          }
-        />
-      </MobileFrame>
-    );
-  }
-
-  /* =====================================================
-     SPACES
-  ===================================================== */
-
-  if (
-    step ===
-    "space"
-  ) {
-    return (
-      <MobileFrame>
-        <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
-          <Headline
-            appLanguage={
-              appLanguage
-            }
-          >
-            {t.spacesTitle
-              .split("\n")
-              .map(
-                (
-                  line,
-                  index
-                ) => (
-                  <span
-                    key={
-                      index
-                    }
-                  >
-                    {
-                      line
-                    }
-
-                    <br />
-                  </span>
-                )
-              )}
-          </Headline>
-
-          <p
-            className={`${bodyClass} mb-6 mt-3 text-[#202020]/45`}
-          >
-            {
-              t.spacesSub
-            }
-          </p>
-
-          <div className="space-y-4 pb-6">
-            {spaces.map(
-              (
-                item
-              ) => (
+              .slice(0, 2)
+              .map((item) => (
                 <button
-                  key={
-                    item.name
-                  }
+                  key={item.name}
                   type="button"
                   onClick={() => {
-                    setSpace(
-                      item.name
-                    );
-
-                    setStep(
-                      "landscape"
-                    );
+                    setSpace(item.name);
+                    setStep("landscape");
                   }}
-                  className="w-full overflow-hidden rounded-[26px] bg-white text-left"
+                  className="overflow-hidden rounded-[22px] bg-white text-left"
                 >
-                  <div className="relative h-[155px]">
+                  <div className="relative h-[110px]">
                     <Image
-                      src={
-                        item.image
-                      }
-                      alt={
-                        item.name
-                      }
+                      src={item.image}
+                      alt={item.name}
                       fill
                       className="object-cover"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between px-5 py-4">
-                    <div>
-                      <p className="font-pretendard text-[17px] font-semibold">
-                        {appLanguage ===
-                        "ko"
-                          ? item.ko
-                          : item.name}
-                      </p>
-
-                      <p className="font-pretendard mt-1 text-[13px] text-[#202020]/45">
-                        {appLanguage ===
-                        "ko"
-                          ? item.koDescription
-                          : item.description}
-                      </p>
-                    </div>
-
-                    <span className="font-pretendard shrink-0 rounded-full bg-[#F2F2F2] px-3 py-2 text-[13px] font-semibold">
-                      👥{" "}
-                      {
-                        item.people
-                      }
-                    </span>
+                  <div className="px-4 py-3">
+                    <p className="font-pretendard text-[14px] font-semibold">
+                      {appLanguage === "ko"
+                        ? item.ko
+                        : item.name}
+                    </p>
                   </div>
                 </button>
-              )
-            )}
+              ))}
           </div>
         </div>
 
         <BottomNav
-          current="space"
-          appLanguage={
-            appLanguage
-          }
-          onChange={(
-            tab
-          ) =>
-            setStep(
-              tab
-            )
+          current="home"
+          appLanguage={appLanguage}
+          onChange={(tab) =>
+            setStep(tab)
           }
         />
       </MobileFrame>
     );
   }
 
-  /* =====================================================
-     SPACE DETAIL
-  ===================================================== */
+  if (step === "space") {
+    return (
+      <MobileFrame>
+        <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
+          <Headline
+            appLanguage={appLanguage}
+          >
+            {t.spacesTitle
+              .split("\n")
+              .map((line, index) => (
+                <span key={index}>
+                  {line}
 
-  if (
-    step ===
-    "landscape"
-  ) {
+                  <br />
+                </span>
+              ))}
+          </Headline>
+
+          <p className="mt-3 font-pretendard text-[14px] text-[#202020]/40">
+            {t.spacesSub}
+          </p>
+
+          <div className="mt-6 space-y-4 pb-6">
+            {spaces.map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                onClick={() => {
+                  setSpace(item.name);
+                  setStep("landscape");
+                }}
+                className="w-full overflow-hidden rounded-[26px] bg-white text-left"
+              >
+                <div className="relative h-[155px]">
+                  <Image
+                    src={item.image}
+                    alt={item.name}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between px-5 py-4">
+                  <div>
+                    <p className="font-pretendard text-[17px] font-semibold">
+                      {appLanguage === "ko"
+                        ? item.ko
+                        : item.name}
+                    </p>
+
+                    <p className="mt-1 font-pretendard text-[13px] text-[#202020]/45">
+                      {appLanguage === "ko"
+                        ? item.koDescription
+                        : item.description}
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 rounded-full bg-[#F2F2F2] px-3 py-2 font-pretendard text-[12px] font-semibold">
+                    👥 {item.people}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <BottomNav
+          current="space"
+          appLanguage={appLanguage}
+          onChange={(tab) =>
+            setStep(tab)
+          }
+        />
+      </MobileFrame>
+    );
+  }
+
+  if (step === "landscape") {
     const current =
       spaces.find(
-        (
-          item
-        ) =>
-          item.name ===
-          space
+        (item) =>
+          item.name === space
       );
 
     return (
@@ -3247,25 +1846,19 @@ export default function Home() {
           {current && (
             <>
               <Image
-                src={
-                  current.image
-                }
-                alt={
-                  current.name
-                }
+                src={current.image}
+                alt={current.name}
                 fill
-                className="object-cover opacity-50"
+                className="object-cover opacity-55"
               />
 
-              <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/80" />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/5 to-black/75" />
 
               <div className="relative z-10 flex flex-1 flex-col p-6">
                 <button
                   type="button"
                   onClick={() =>
-                    setStep(
-                      "space"
-                    )
+                    setStep("space")
                   }
                   className="flex h-12 w-12 items-center justify-center rounded-full bg-white"
                 >
@@ -3274,27 +1867,21 @@ export default function Home() {
 
                 <div className="mt-auto">
                   <p className="font-pretendard text-[13px] text-white/55">
-                    {
-                      t.entering
-                    }
+                    {t.entering}
                   </p>
 
                   <Headline
-                    appLanguage={
-                      appLanguage
-                    }
+                    appLanguage={appLanguage}
                     light
                     className="mt-1 !text-[38px]"
                   >
-                    {appLanguage ===
-                    "ko"
+                    {appLanguage === "ko"
                       ? current.ko
                       : current.name}
                   </Headline>
 
-                  <p className="font-pretendard mt-3 text-[14px] text-white/60">
-                    {appLanguage ===
-                    "ko"
+                  <p className="mt-3 font-pretendard text-[14px] text-white/65">
+                    {appLanguage === "ko"
                       ? current.koDescription
                       : current.description}
                   </p>
@@ -3306,64 +1893,36 @@ export default function Home() {
 
         <BottomNav
           current="space"
-          appLanguage={
-            appLanguage
-          }
-          onChange={(
-            tab
-          ) =>
-            setStep(
-              tab
-            )
+          appLanguage={appLanguage}
+          onChange={(tab) =>
+            setStep(tab)
           }
         />
       </MobileFrame>
     );
   }
 
-  /* =====================================================
-     PROFILE
-  ===================================================== */
-
-  if (
-    step ===
-    "profile"
-  ) {
+  if (step === "profile") {
     return (
       <MobileFrame>
         <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pt-8">
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
           >
-            {
-              t.yourProfile
-            }
+            {t.yourProfile}
           </Headline>
 
-          <p
-            className={`${bodyClass} mt-3 text-[#202020]/45`}
-          >
-            {
-              t.profileSub
-            }
+          <p className="mt-3 font-pretendard text-[14px] text-[#202020]/40">
+            {t.profileSub}
           </p>
 
           <div className="mt-6 h-[260px] overflow-hidden rounded-[28px] bg-white">
             <CharacterView
-              bodyColor={
-                bodyColor
-              }
-              leftEye={
-                leftEye
-              }
-              rightEye={
-                rightEye
-              }
-              pose={
-                pose
-              }
+              key={`profile-${pose}-${bodyColor}-${leftEye}-${rightEye}`}
+              bodyColor={bodyColor}
+              leftEye={leftEye}
+              rightEye={rightEye}
+              pose={pose}
             />
           </div>
 
@@ -3371,74 +1930,49 @@ export default function Home() {
             {!editingProfileName ? (
               <div className="flex items-center justify-between">
                 <p className="font-pretendard text-[19px] font-semibold">
-                  {
-                    displayName
-                  }
+                  {displayName}
                 </p>
 
                 <button
                   type="button"
                   onClick={() => {
-                    setEditingProfileName(
-                      true
-                    );
+                    setEditingProfileName(true);
 
-                    requestAnimationFrame(
-                      () => {
-                        const input =
-                          profileNameInputRef.current;
+                    requestAnimationFrame(() => {
+                      const input =
+                        profileNameInputRef.current;
 
-                        if (
-                          !input
-                        ) {
-                          return;
-                        }
-
-                        input.value =
-                          displayName;
-
-                        input.focus();
-
-                        const length =
-                          input.value.length;
-
-                        input.setSelectionRange(
-                          length,
-                          length
-                        );
+                      if (!input) {
+                        return;
                       }
-                    );
+
+                      input.value =
+                        displayName;
+
+                      input.focus();
+
+                      const length =
+                        input.value.length;
+
+                      input.setSelectionRange(
+                        length,
+                        length
+                      );
+                    });
                   }}
-                  className="font-pretendard rounded-full bg-[#F1F1F1] px-4 py-2 text-[12px] font-semibold"
+                  className="rounded-full bg-[#F1F1F1] px-4 py-2 font-pretendard text-[12px] font-semibold"
                 >
-                  {
-                    t.editName
-                  }
+                  {t.editName}
                 </button>
               </div>
             ) : (
               <div>
-                <p className="font-pretendard mb-2 text-[12px] text-[#202020]/40">
-                  {
-                    t.displayName
-                  }
-                </p>
-
                 <input
-                  ref={
-                    profileNameInputRef
-                  }
-                  defaultValue={
-                    displayName
-                  }
-                  maxLength={
-                    20
-                  }
+                  ref={profileNameInputRef}
+                  defaultValue={displayName}
+                  maxLength={20}
                   autoComplete="off"
-                  spellCheck={
-                    false
-                  }
-                  className="font-pretendard h-[50px] w-full rounded-[16px] bg-[#F5F5F5] px-4 text-[15px] outline-none"
+                  className="font-pretendard h-[50px] w-full rounded-[16px] bg-[#F5F5F5] px-4 outline-none"
                 />
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -3449,11 +1983,9 @@ export default function Home() {
                         false
                       )
                     }
-                    className="font-pretendard h-11 rounded-full bg-[#EEEEEE] text-[14px] font-semibold"
+                    className="h-11 rounded-full bg-[#EEEEEE] font-pretendard text-[14px] font-semibold"
                   >
-                    {
-                      t.cancel
-                    }
+                    {t.cancel}
                   </button>
 
                   <button
@@ -3462,32 +1994,24 @@ export default function Home() {
                       const input =
                         profileNameInputRef.current;
 
-                      if (
-                        !input
-                      ) {
+                      if (!input) {
                         return;
                       }
 
                       const value =
                         input.value.trim();
 
-                      if (
-                        value
-                      ) {
-                        setDisplayName(
-                          value
-                        );
+                      if (value) {
+                        setDisplayName(value);
                       }
 
                       setEditingProfileName(
                         false
                       );
                     }}
-                    className="font-pretendard h-11 rounded-full bg-[#BFFF00] text-[14px] font-semibold"
+                    className="h-11 rounded-full bg-[#BFFF00] font-pretendard text-[14px] font-semibold"
                   >
-                    {
-                      t.save
-                    }
+                    {t.save}
                   </button>
                 </div>
               </div>
@@ -3496,18 +2020,13 @@ export default function Home() {
             <div className="mt-6 space-y-4 font-pretendard text-[14px]">
               <div className="flex justify-between">
                 <span className="text-[#202020]/40">
-                  {
-                    t.language
-                  }
+                  {t.language}
                 </span>
 
                 <strong>
-                  {appLanguage ===
-                  "ko"
+                  {appLanguage === "ko"
                     ? languages.find(
-                        (
-                          item
-                        ) =>
+                        (item) =>
                           item.name ===
                           language
                       )?.ko
@@ -3517,18 +2036,13 @@ export default function Home() {
 
               <div className="flex justify-between">
                 <span className="text-[#202020]/40">
-                  {
-                    t.level
-                  }
+                  {t.level}
                 </span>
 
                 <strong>
-                  {appLanguage ===
-                  "ko"
+                  {appLanguage === "ko"
                     ? levels.find(
-                        (
-                          item
-                        ) =>
+                        (item) =>
                           item.value ===
                           level
                       )?.ko
@@ -3545,90 +2059,56 @@ export default function Home() {
                 "profile"
               );
 
-              setStep(
-                "character"
-              );
+              setStep("character");
             }}
-            className="font-pretendard mt-4 h-[52px] w-full rounded-full bg-[#EEEEEE] text-[15px] font-semibold"
+            className="mt-4 h-[52px] w-full rounded-full bg-[#EEEEEE] font-pretendard text-[15px] font-semibold"
           >
-            {
-              t.editCharacter
-            }
+            {t.editCharacter}
           </button>
         </div>
 
         <BottomNav
           current="profile"
-          appLanguage={
-            appLanguage
-          }
-          onChange={(
-            tab
-          ) =>
-            setStep(
-              tab
-            )
+          appLanguage={appLanguage}
+          onChange={(tab) =>
+            setStep(tab)
           }
         />
       </MobileFrame>
     );
   }
 
-  /* =====================================================
-     SETTINGS
-  ===================================================== */
-
-  if (
-    step ===
-    "settings"
-  ) {
+  if (step === "settings") {
     return (
       <MobileFrame>
-        <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pb-7 pt-8">
+        <div className="hide-scrollbar flex-1 overflow-y-auto px-6 pb-8 pt-8">
           <Headline
-            appLanguage={
-              appLanguage
-            }
+            appLanguage={appLanguage}
           >
-            {
-              t.settings
-            }
+            {t.settings}
           </Headline>
 
-          <p
-            className={`${bodyClass} mt-3 text-[#202020]/45`}
-          >
-            {
-              t.settingsSub
-            }
+          <p className="mt-3 font-pretendard text-[14px] text-[#202020]/40">
+            {t.settingsSub}
           </p>
 
-          <p
-            className={`${sectionTitleClass} mb-3 mt-7`}
-          >
-            {
-              t.general
-            }
-          </p>
+          <h2 className="mt-7 font-pretendard text-[17px] font-semibold">
+            {t.general}
+          </h2>
 
-          <div className="rounded-[24px] bg-white p-5">
+          <div className="mt-3 rounded-[24px] bg-white p-5">
             <p className="font-pretendard text-[15px] font-semibold">
-              {
-                t.appLanguage
-              }
+              {t.appLanguage}
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() =>
-                  setAppLanguage(
-                    "en"
-                  )
+                  setAppLanguage("en")
                 }
-                className={`font-pretendard h-[52px] rounded-[16px] text-[14px] font-semibold ${
-                  appLanguage ===
-                  "en"
+                className={`h-[50px] rounded-[16px] font-pretendard text-[14px] font-semibold ${
+                  appLanguage === "en"
                     ? "bg-[#BFFF00]"
                     : "bg-[#F3F3F3]"
                 }`}
@@ -3639,13 +2119,10 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() =>
-                  setAppLanguage(
-                    "ko"
-                  )
+                  setAppLanguage("ko")
                 }
-                className={`font-pretendard h-[52px] rounded-[16px] text-[14px] font-semibold ${
-                  appLanguage ===
-                  "ko"
+                className={`h-[50px] rounded-[16px] font-pretendard text-[14px] font-semibold ${
+                  appLanguage === "ko"
                     ? "bg-[#BFFF00]"
                     : "bg-[#F3F3F3]"
                 }`}
@@ -3653,263 +2130,85 @@ export default function Home() {
                 한국어
               </button>
             </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                "日本語",
-                "中文",
-                "Español",
-                "Français",
-              ].map(
-                (
-                  item
-                ) => (
-                  <button
-                    key={
-                      item
-                    }
-                    type="button"
-                    disabled
-                    className="font-pretendard relative h-[48px] cursor-not-allowed rounded-[15px] bg-[#F5F5F5] text-[13px] font-medium text-[#202020]/30"
-                  >
-                    {
-                      item
-                    }
-
-                    <span className="absolute right-2 top-2 rounded-full bg-[#E8E8E8] px-2 py-[2px] text-[8px] font-semibold">
-                      Soon
-                    </span>
-                  </button>
-                )
-              )}
-            </div>
           </div>
 
-          <p
-            className={`${sectionTitleClass} mb-3 mt-7`}
-          >
-            {
-              t.account
-            }
-          </p>
+          <h2 className="mt-7 font-pretendard text-[17px] font-semibold">
+            {t.learningSettings}
+          </h2>
 
-          <div className="overflow-hidden rounded-[24px] bg-white">
-            <div className="flex items-center justify-between p-5">
-              <div>
-                <p className="font-pretendard text-[15px] font-semibold">
-                  {
-                    t.displayName
-                  }
-                </p>
-
-                <p className="font-pretendard mt-1 text-[13px] text-[#202020]/40">
-                  {
-                    displayName
-                  }
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingProfileName(
-                    true
-                  );
-
-                  setStep(
-                    "profile"
-                  );
-                }}
-                className="font-pretendard text-[14px] font-semibold text-[#202020]/40"
-              >
-                {
-                  t.edit
-                }{" "}
-                ›
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                alert(
-                  appLanguage ===
-                    "ko"
-                    ? "계정 관리 기능은 추후 실제 계정 시스템과 연결할 수 있어요."
-                    : "Account management can later be connected to the real account system."
-                )
-              }
-              className="font-pretendard flex w-full items-center justify-between border-t border-black/[0.05] p-5"
-            >
-              <span className="text-[15px] font-semibold">
-                {
-                  t.manageAccount
-                }
-              </span>
-
-              <span className="text-[#202020]/30">
-                ›
-              </span>
-            </button>
-          </div>
-
-          <p
-            className={`${sectionTitleClass} mb-3 mt-7`}
-          >
-            {
-              t.learningSettings
-            }
-          </p>
-
-          <div className="rounded-[24px] bg-white p-5">
+          <div className="mt-3 rounded-[24px] bg-white p-5">
             <p className="font-pretendard text-[14px] font-semibold">
-              {
-                t.learningLanguage
-              }
+              {t.learningLanguage}
             </p>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {languages.map(
-                (
-                  item
-                ) => (
-                  <button
-                    key={
-                      item.name
-                    }
-                    type="button"
-                    onClick={() =>
-                      setLanguage(
-                        item.name
-                      )
-                    }
-                    className={`font-pretendard h-[48px] rounded-[15px] text-[13px] font-semibold ${
-                      language ===
-                      item.name
-                        ? "bg-[#BFFF00]"
-                        : "bg-[#F5F5F5]"
-                    }`}
-                  >
-                    {
-                      item.symbol
-                    }{" "}
-                    {appLanguage ===
-                    "ko"
-                      ? item.ko
-                      : item.name}
-                  </button>
-                )
-              )}
+              {languages.map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() =>
+                    setLanguage(item.name)
+                  }
+                  className={`h-[46px] rounded-[14px] font-pretendard text-[12px] font-semibold ${
+                    language === item.name
+                      ? "bg-[#BFFF00]"
+                      : "bg-[#F5F5F5]"
+                  }`}
+                >
+                  {appLanguage === "ko"
+                    ? item.ko
+                    : item.name}
+                </button>
+              ))}
             </div>
 
-            <p className="font-pretendard mb-3 mt-6 text-[14px] font-semibold">
-              {
-                t.yourLevel
-              }
+            <p className="mb-3 mt-6 font-pretendard text-[14px] font-semibold">
+              {t.yourLevel}
             </p>
 
             <div className="grid grid-cols-3 gap-2">
-              {levels.map(
-                (
-                  item
-                ) => (
-                  <button
-                    key={
-                      item.value
-                    }
-                    type="button"
-                    onClick={() =>
-                      setLevel(
-                        item.value
-                      )
-                    }
-                    className={`font-pretendard h-[46px] rounded-[14px] text-[12px] font-semibold ${
-                      level ===
-                      item.value
-                        ? "bg-[#BFFF00]"
-                        : "bg-[#F5F5F5]"
-                    }`}
-                  >
-                    {appLanguage ===
-                    "ko"
-                      ? item.ko
-                      : item.value}
-                  </button>
-                )
-              )}
-            </div>
-
-            <p className="font-pretendard mb-3 mt-6 text-[14px] font-semibold">
-              {
-                t.learningGoal
-              }
-            </p>
-
-            <div className="grid grid-cols-2 gap-2">
-              {goals.map(
-                (
-                  item
-                ) => (
-                  <button
-                    key={
-                      item.value
-                    }
-                    type="button"
-                    onClick={() =>
-                      setGoal(
-                        item.value
-                      )
-                    }
-                    className={`font-pretendard h-[46px] rounded-[14px] text-[13px] font-semibold ${
-                      goal ===
-                      item.value
-                        ? "bg-[#BFFF00]"
-                        : "bg-[#F5F5F5]"
-                    }`}
-                  >
-                    {appLanguage ===
-                    "ko"
-                      ? item.ko
-                      : item.value}
-                  </button>
-                )
-              )}
+              {levels.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() =>
+                    setLevel(item.value)
+                  }
+                  className={`h-[44px] rounded-[14px] font-pretendard text-[11px] font-semibold ${
+                    level === item.value
+                      ? "bg-[#BFFF00]"
+                      : "bg-[#F5F5F5]"
+                  }`}
+                >
+                  {appLanguage === "ko"
+                    ? item.ko
+                    : item.value}
+                </button>
+              ))}
             </div>
           </div>
 
-          <p
-            className={`${sectionTitleClass} mb-3 mt-7`}
-          >
-            {
-              t.notificationsTitle
-            }
-          </p>
+          <h2 className="mt-7 font-pretendard text-[17px] font-semibold">
+            {t.notificationsTitle}
+          </h2>
 
-          <div className="overflow-hidden rounded-[24px] bg-white">
+          <div className="mt-3 overflow-hidden rounded-[24px] bg-white">
             <div className="flex items-center justify-between border-b border-black/[0.05] p-5">
               <div>
                 <p className="font-pretendard text-[15px] font-semibold">
-                  {
-                    t.notifications
-                  }
+                  {t.notifications}
                 </p>
 
-                <p className="font-pretendard mt-1 text-[12px] text-[#202020]/40">
-                  {
-                    t.notificationsDesc
-                  }
+                <p className="mt-1 font-pretendard text-[12px] text-[#202020]/40">
+                  {t.notificationsDesc}
                 </p>
               </div>
 
               <Toggle
-                value={
-                  notifications
-                }
+                value={notifications}
                 onChange={() =>
                   setNotifications(
-                    (
-                      previous
-                    ) =>
+                    (previous) =>
                       !previous
                   )
                 }
@@ -3919,27 +2218,19 @@ export default function Home() {
             <div className="flex items-center justify-between border-b border-black/[0.05] p-5">
               <div>
                 <p className="font-pretendard text-[15px] font-semibold">
-                  {
-                    t.sound
-                  }
+                  {t.sound}
                 </p>
 
-                <p className="font-pretendard mt-1 text-[12px] text-[#202020]/40">
-                  {
-                    t.soundDesc
-                  }
+                <p className="mt-1 font-pretendard text-[12px] text-[#202020]/40">
+                  {t.soundDesc}
                 </p>
               </div>
 
               <Toggle
-                value={
-                  sound
-                }
+                value={sound}
                 onChange={() =>
                   setSound(
-                    (
-                      previous
-                    ) =>
+                    (previous) =>
                       !previous
                   )
                 }
@@ -3949,27 +2240,19 @@ export default function Home() {
             <div className="flex items-center justify-between p-5">
               <div>
                 <p className="font-pretendard text-[15px] font-semibold">
-                  {
-                    t.vibration
-                  }
+                  {t.vibration}
                 </p>
 
-                <p className="font-pretendard mt-1 text-[12px] text-[#202020]/40">
-                  {
-                    t.vibrationDesc
-                  }
+                <p className="mt-1 font-pretendard text-[12px] text-[#202020]/40">
+                  {t.vibrationDesc}
                 </p>
               </div>
 
               <Toggle
-                value={
-                  vibration
-                }
+                value={vibration}
                 onChange={() =>
                   setVibration(
-                    (
-                      previous
-                    ) =>
+                    (previous) =>
                       !previous
                   )
                 }
@@ -3977,228 +2260,114 @@ export default function Home() {
             </div>
           </div>
 
-          <p
-            className={`${sectionTitleClass} mb-3 mt-7`}
+          <button
+            type="button"
+            onClick={() => {
+              setCharacterReturnStep(
+                "settings"
+              );
+
+              setStep("character");
+            }}
+            className="mt-7 h-[52px] w-full rounded-full bg-white font-pretendard text-[15px] font-semibold"
           >
-            {
-              t.app
-            }
-          </p>
+            {t.editCharacter}
+          </button>
 
-          <div className="overflow-hidden rounded-[24px] bg-white">
-            <button
-              type="button"
-              onClick={() => {
-                setCharacterReturnStep(
-                  "settings"
+          <button
+            type="button"
+            onClick={() => {
+              const confirmed =
+                window.confirm(
+                  appLanguage === "ko"
+                    ? "학습 설정과 캐릭터를 처음부터 다시 설정할까요?"
+                    : "Set up your preferences again?"
                 );
 
-                setStep(
-                  "character"
-                );
-              }}
-              className="font-pretendard flex w-full items-center justify-between border-b border-black/[0.05] p-5"
-            >
-              <span className="font-semibold">
-                {
-                  t.editCharacter
-                }
-              </span>
+              if (!confirmed) {
+                return;
+              }
 
-              <span>
-                ›
-              </span>
-            </button>
+              setOnboardingComplete(false);
 
-            <button
-              type="button"
-              onClick={() => {
-                const confirmed =
-                  window.confirm(
-                    appLanguage ===
-                      "ko"
-                      ? "학습 언어, 레벨, 목표, 캐릭터를 처음부터 다시 설정할까요?"
-                      : "Set up your language, level, goal and character again?"
-                  );
+              setLanguage(null);
+              setLevel(null);
+              setGoal(null);
 
-                if (
-                  !confirmed
-                ) {
-                  return;
-                }
+              setBodyColor("#C7F238");
 
-                setOnboardingComplete(
-                  false
+              setLeftEye("P");
+              setRightEye("B");
+
+              setPose("stand");
+
+              setCharacterReturnStep("info");
+
+              setStep("language");
+            }}
+            className="mt-3 h-[52px] w-full rounded-full bg-white font-pretendard text-[14px] font-semibold"
+          >
+            {t.setupAgain}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const confirmed =
+                window.confirm(
+                  appLanguage === "ko"
+                    ? "이 기기에 저장된 PlaBla 데이터를 모두 초기화할까요?"
+                    : "Reset all PlaBla data on this device?"
                 );
 
-                setLanguage(
-                  null
-                );
+              if (!confirmed) {
+                return;
+              }
 
-                setLevel(
-                  null
-                );
+              localStorage.removeItem(
+                "plabla-settings"
+              );
 
-                setGoal(
-                  null
-                );
+              setAppLanguage("en");
 
-                setBodyColor(
-                  "#C7F238"
-                );
+              setLanguage(null);
+              setLevel(null);
+              setGoal(null);
 
-                setLeftEye(
-                  "P"
-                );
+              setBodyColor("#C7F238");
 
-                setRightEye(
-                  "B"
-                );
+              setLeftEye("P");
+              setRightEye("B");
 
-                setPose(
-                  "stand"
-                );
+              setPose("stand");
 
-                setCharacterReturnStep(
-                  "info"
-                );
+              setDisplayName("Bunnies");
 
-                setStep(
-                  "language"
-                );
-              }}
-              className="font-pretendard flex w-full items-center justify-between border-b border-black/[0.05] p-5"
-            >
-              <span className="font-semibold">
-                {
-                  t.setupAgain
-                }
-              </span>
+              setNotifications(true);
+              setSound(true);
+              setVibration(true);
 
-              <span>
-                ›
-              </span>
-            </button>
+              setOnboardingComplete(false);
 
-            <button
-              type="button"
-              onClick={() => {
-                const confirmed =
-                  window.confirm(
-                    appLanguage ===
-                      "ko"
-                      ? "이 기기에 저장된 PlaBla 데이터를 모두 초기화할까요?"
-                      : "Reset all PlaBla data stored on this device?"
-                  );
+              setStep("start");
+            }}
+            className="mt-3 w-full rounded-[22px] bg-[#FFEAEA] p-5 text-left"
+          >
+            <p className="font-pretendard text-[14px] font-semibold text-red-500">
+              {t.resetAppData}
+            </p>
 
-                if (
-                  !confirmed
-                ) {
-                  return;
-                }
-
-                localStorage.removeItem(
-                  "plabla-settings"
-                );
-
-                setAppLanguage(
-                  "en"
-                );
-
-                setLanguage(
-                  null
-                );
-
-                setLevel(
-                  null
-                );
-
-                setGoal(
-                  null
-                );
-
-                setBodyColor(
-                  "#C7F238"
-                );
-
-                setLeftEye(
-                  "P"
-                );
-
-                setRightEye(
-                  "B"
-                );
-
-                setPose(
-                  "stand"
-                );
-
-                setDisplayName(
-                  "Bunnies"
-                );
-
-                setNotifications(
-                  true
-                );
-
-                setSound(
-                  true
-                );
-
-                setVibration(
-                  true
-                );
-
-                setOnboardingComplete(
-                  false
-                );
-
-                setCharacterReturnStep(
-                  "info"
-                );
-
-                setStep(
-                  "start"
-                );
-              }}
-              className="font-pretendard flex w-full items-center justify-between p-5"
-            >
-              <div className="text-left">
-                <p className="font-semibold text-red-500">
-                  {
-                    t.resetAppData
-                  }
-                </p>
-
-                <p className="mt-1 text-[12px] text-[#202020]/35">
-                  {
-                    t.resetAppDataDesc
-                  }
-                </p>
-              </div>
-
-              <span className="text-red-400">
-                ›
-              </span>
-            </button>
-          </div>
-
-          <p className="font-pretendard mt-6 text-center text-[11px] text-[#202020]/25">
-            PlaBla · Play to Talk
-          </p>
+            <p className="mt-1 font-pretendard text-[11px] text-[#202020]/35">
+              {t.resetAppDataDesc}
+            </p>
+          </button>
         </div>
 
         <BottomNav
           current="settings"
-          appLanguage={
-            appLanguage
-          }
-          onChange={(
-            tab
-          ) =>
-            setStep(
-              tab
-            )
+          appLanguage={appLanguage}
+          onChange={(tab) =>
+            setStep(tab)
           }
         />
       </MobileFrame>

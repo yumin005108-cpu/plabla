@@ -747,8 +747,8 @@ function BottomNav({
     },
     {
       key: "space" as const,
-      en: "Spaces",
-      ko: "공간",
+      en: "Play",
+      ko: "플레이",
     },
     {
       key: "profile" as const,

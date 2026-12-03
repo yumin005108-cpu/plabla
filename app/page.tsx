@@ -1801,7 +1801,301 @@ function CharacterView({
    MAIN
 ========================================================= */
 
+
+/* =========================================================
+   CUSTOM COLOR PICKER
+========================================================= */
+
+function hsvToHex(h: number, s: number, v: number) {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    const value =
+      v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+
+    return Math.round(value * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+
+  return `#${f(5)}${f(3)}${f(1)}`.toUpperCase();
+}
+
+function hexToHsv(hex: string) {
+  const value = hex.replace("#", "");
+
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+
+  let h = 0;
+
+  if (delta !== 0) {
+    if (max === r) {
+      h = ((g - b) / delta) % 6;
+    } else if (max === g) {
+      h = (b - r) / delta + 2;
+    } else {
+      h = (r - g) / delta + 4;
+    }
+
+    h *= 60;
+  }
+
+  if (h < 0) h += 360;
+
+  return {
+    h,
+    s: max === 0 ? 0 : delta / max,
+    v: max,
+  };
+}
+
+function CustomColorPicker({
+  bodyColor,
+  leftEye,
+  rightEye,
+  pose,
+  appLanguage,
+  onSelect,
+  onClose,
+}: {
+  bodyColor: string;
+  leftEye: string;
+  rightEye: string;
+  pose: CharacterPose;
+  appLanguage: AppLanguage;
+  onSelect: (color: string) => void;
+  onClose: () => void;
+}) {
+  const initial = hexToHsv(bodyColor);
+
+  const [hue, setHue] = useState(initial.h);
+  const [saturation, setSaturation] = useState(initial.s);
+  const [brightness, setBrightness] = useState(initial.v);
+
+  const selectedColor = hsvToHex(
+    hue,
+    saturation,
+    brightness
+  );
+
+  const ko = appLanguage === "ko";
+
+  function updatePalette(
+    event: React.PointerEvent<HTMLDivElement>
+  ) {
+    const rect =
+      event.currentTarget.getBoundingClientRect();
+
+    const x = Math.max(
+      0,
+      Math.min(
+        1,
+        (event.clientX - rect.left) / rect.width
+      )
+    );
+
+    const y = Math.max(
+      0,
+      Math.min(
+        1,
+        (event.clientY - rect.top) / rect.height
+      )
+    );
+
+    setSaturation(x);
+    setBrightness(1 - y);
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30 p-3"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          ko ? "사용자 지정 컬러" : "Custom color"
+        }
+        className="max-h-[94dvh] w-full max-w-[390px] overflow-y-auto rounded-[30px] bg-white p-5 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {/* HEADER */}
+
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-pretendard text-[19px] font-bold text-[#202020]">
+              {ko
+                ? "사용자 지정 컬러"
+                : "Custom color"}
+            </h2>
+
+            <p className="mt-1.5 font-pretendard text-[11px] text-[#202020]/40">
+              {ko
+                ? "캐릭터에 적용된 모습을 먼저 확인해보세요."
+                : "Preview your character before selecting."}
+            </p>
+          </div>
+
+          <div
+            className="h-11 w-11 shrink-0 rounded-full"
+            style={{
+              backgroundColor: selectedColor,
+            }}
+          />
+        </div>
+
+        {/* CHARACTER PREVIEW */}
+
+        <div className="mt-4 h-[160px] overflow-hidden rounded-[22px] bg-[#F6F6F6]">
+          <CharacterView
+            bodyColor={selectedColor}
+            leftEye={leftEye}
+            rightEye={rightEye}
+            pose={pose}
+          />
+        </div>
+
+        {/* SATURATION / BRIGHTNESS */}
+
+        <div
+          className="relative mt-4 h-[170px] w-full cursor-crosshair overflow-hidden rounded-[20px]"
+          style={{
+            backgroundColor: `hsl(${hue}, 100%, 50%)`,
+            backgroundImage:
+              "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent)",
+            touchAction: "none",
+          }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(
+              event.pointerId
+            );
+            updatePalette(event);
+          }}
+          onPointerMove={(event) => {
+            if (
+              event.currentTarget.hasPointerCapture(
+                event.pointerId
+              )
+            ) {
+              updatePalette(event);
+            }
+          }}
+          onPointerUp={(event) => {
+            if (
+              event.currentTarget.hasPointerCapture(
+                event.pointerId
+              )
+            ) {
+              event.currentTarget.releasePointerCapture(
+                event.pointerId
+              );
+            }
+          }}
+        >
+          <div
+            className="pointer-events-none absolute h-6 w-6 rounded-full border-[3px] border-white shadow-md"
+            style={{
+              left: `${saturation * 100}%`,
+              top: `${(1 - brightness) * 100}%`,
+              transform: "translate(-50%, -50%)",
+            }}
+          />
+        </div>
+
+        {/* HUE SLIDER */}
+
+        <div className="relative mt-4 h-7">
+          <input
+            type="range"
+            min="0"
+            max="359"
+            step="1"
+            value={hue}
+            aria-label={
+              ko ? "색조" : "Hue"
+            }
+            onChange={(event) =>
+              setHue(Number(event.target.value))
+            }
+            className="plabla-hue-slider h-7 w-full cursor-pointer appearance-none rounded-full"
+            style={{
+              background:
+                "linear-gradient(to right, #FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000)",
+            }}
+          />
+
+          <style>{`
+            .plabla-hue-slider::-webkit-slider-thumb {
+              -webkit-appearance: none;
+              appearance: none;
+              width: 15px;
+              height: 29px;
+              border: 3px solid white;
+              border-radius: 7px;
+              background: transparent;
+              box-shadow: 0 1px 5px rgba(0,0,0,0.22);
+            }
+
+            .plabla-hue-slider::-moz-range-thumb {
+              width: 10px;
+              height: 23px;
+              border: 3px solid white;
+              border-radius: 7px;
+              background: transparent;
+              box-shadow: 0 1px 5px rgba(0,0,0,0.22);
+            }
+          `}</style>
+        </div>
+
+        {/* HEX PREVIEW */}
+
+        <div className="mt-4 flex h-[58px] items-center gap-3 rounded-[20px] bg-[#F5F5F5] px-4">
+          <div
+            className="h-9 w-9 rounded-full"
+            style={{
+              backgroundColor: selectedColor,
+            }}
+          />
+
+          <span className="font-pretendard text-[15px] font-semibold text-[#202020]">
+            {selectedColor}
+          </span>
+        </div>
+
+        {/* BUTTONS */}
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-12 rounded-full bg-[#EEEEEE] font-pretendard text-[15px] font-semibold text-[#202020]"
+          >
+            {ko ? "취소" : "Cancel"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelect(selectedColor)}
+            className="h-12 rounded-full bg-[#BFFF00] font-pretendard text-[15px] font-semibold text-[#202020]"
+          >
+            {ko ? "선택" : "Select"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 export default function Home() {
+  const [showCustomColor, setShowCustomColor] = useState(false);
+
   const [
     step,
     setStep,
@@ -2623,49 +2917,72 @@ export default function Home() {
             </button>
           </div>
 
-          {characterTab ===
-            "color" && (
+          
+          {characterTab === "color" && (
             <div className="mt-6">
               <h3 className="font-pretendard text-[17px] font-semibold">
-                {
-                  t.bodyColor
-                }
+                {t.bodyColor}
               </h3>
 
               <div className="mt-4 flex flex-wrap gap-4">
-                {bodyColors.map(
-                  (
-                    color
-                  ) => (
-                    <button
-                      key={
-                        color
-                      }
-                      type="button"
-                      onClick={() =>
-                        setBodyColor(
-                          color
-                        )
-                      }
-                      className={`h-12 w-12 rounded-full ${
-                        bodyColor ===
-                        color
-                          ? "ring-2 ring-[#202020] ring-offset-2"
-                          : ""
-                      }`}
-                      style={{
-                        backgroundColor:
-                          color,
-                      }}
-                    />
-                  )
-                )}
+                {bodyColors.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setBodyColor(color)}
+                    className={`h-12 w-12 rounded-full ${
+                      bodyColor === color
+                        ? "ring-2 ring-[#202020] ring-offset-2"
+                        : ""
+                    }`}
+                    style={{
+                      backgroundColor: color,
+                    }}
+                  />
+                ))}
+
+                <button
+                  type="button"
+                  aria-label={
+                    appLanguage === "ko"
+                      ? "사용자 지정 컬러"
+                      : "Custom color"
+                  }
+                  onClick={() =>
+                    setShowCustomColor(true)
+                  }
+                  className="flex h-12 w-12 items-center justify-center rounded-full"
+                  style={{
+                    background:
+                      "conic-gradient(#FF5959, #FFE75E, #BFFF00, #59D9CD, #59B8FF, #B79AFF, #FF80CF, #FF5959)",
+                  }}
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[22px] text-[#202020]">
+                    +
+                  </span>
+                </button>
               </div>
             </div>
           )}
 
-          {characterTab ===
-            "eyes" && (
+          {showCustomColor && (
+            <CustomColorPicker
+              bodyColor={bodyColor}
+              leftEye={leftEye}
+              rightEye={rightEye}
+              pose={pose}
+              appLanguage={appLanguage}
+              onClose={() =>
+                setShowCustomColor(false)
+              }
+              onSelect={(color) => {
+                setBodyColor(color);
+                setShowCustomColor(false);
+              }}
+            />
+          )}
+
+{characterTab === "eyes" && (
             <div className="mt-6">
               <p className="font-pretendard text-[13px] text-[#202020]/40">
                 {

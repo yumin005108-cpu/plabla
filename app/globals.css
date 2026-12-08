@@ -2,42 +2,20 @@
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css");
 @import "tailwindcss";
 
-
 /* =====================================================
-   SOYO MAPLE
+   FONT
 ===================================================== */
 
 @font-face {
   font-family: "SOYOMaple";
-  src: url("/font/SOYO%20Maple%20Bold.ttf") format("truetype");
+  src: url("/font/SOYO Maple Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 
-@font-face {
-  font-family: "SOYOMaple";
-  src: url("/font/SOYO%20Maple%20Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-
-/* =====================================================
-   FONT CLASSES
-===================================================== */
-
-.font-soyo {
-  font-family: "SOYOMaple", sans-serif !important;
-}
-
 .font-fredoka {
-  font-family:
-    "Fredoka",
-    "Arial Rounded MT Bold",
-    Arial,
-    sans-serif;
+  font-family: "Fredoka", sans-serif;
 }
 
 .font-pretendard {
@@ -50,6 +28,9 @@
     sans-serif;
 }
 
+.font-soyo {
+  font-family: "SOYOMaple", sans-serif !important;
+}
 
 /* =====================================================
    GLOBAL
@@ -86,11 +67,6 @@ select {
 button {
   cursor: pointer;
 }
-
-
-/* =====================================================
-   SCROLLBAR
-===================================================== */
 
 .hide-scrollbar {
   scrollbar-width: none;

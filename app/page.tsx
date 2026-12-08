@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import EscapeRoomView from "./components/EscapeRoomView";
 import {
   ReactNode,
   Suspense,
@@ -3573,6 +3574,18 @@ export default function Home() {
     step ===
     "landscape"
   ) {
+
+    if (space === "Escape Room") {
+      return (
+        <EscapeRoomView
+          appLanguage={appLanguage}
+          onHome={() => setStep("home")}
+          onExit={() => setStep("space")}
+        />
+      );
+    }
+
+
     const current =
       spaces.find(
         (

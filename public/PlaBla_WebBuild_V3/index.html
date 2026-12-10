@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unity Web Player | PlaBla</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #201825;
+      }
+
+      #unity-container {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: none !important;
+      }
+
+      #unity-fullscreen-container {
+        position: relative !important;
+        width: 100% !important;
+        height: 100% !important;
+        overflow: hidden;
+      }
+
+      #unity-canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0;
+        padding: 0;
+      }
+
+      #unity-footer {
+        display: none !important;
+      }
+
+      #unity-loading-container {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      #unity-loading-bar {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+
+      #unity-warning {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+        <div id="unity-loading-container">
+          <div id="unity-loading-bar">
+            <div id="unity-logo"></div>
+            <div id="unity-progress-bar-empty">
+              <div id="unity-progress-bar-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="unity-warning"></div>
+    </div>
+
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+
+      function unityShowBanner(msg, type) {
+        const warningBanner =
+          document.querySelector("#unity-warning");
+
+        function updateBannerVisibility() {
+          warningBanner.style.display =
+            warningBanner.children.length ? "block" : "none";
+        }
+
+        const div = document.createElement("div");
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+
+        if (type === "error") {
+          div.style = "background: red; padding: 10px;";
+        } else {
+          if (type === "warning") {
+            div.style = "background: yellow; padding: 10px;";
+          }
+
+          setTimeout(function () {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+
+        updateBannerVisibility();
+      }
+
+      const buildUrl = "Build";
+      const loaderUrl =
+        buildUrl + "/PlaBla_WebBuild_V3.loader.js";
+
+      const config = {
+        arguments: [],
+        dataUrl: buildUrl + "/PlaBla_WebBuild_V3.data.br",
+        frameworkUrl:
+          buildUrl + "/PlaBla_WebBuild_V3.framework.js.br",
+        codeUrl: buildUrl + "/PlaBla_WebBuild_V3.wasm.br",
+        streamingAssetsUrl: "StreamingAssets",
+
+        fullscreenElementID: "unity-fullscreen-container",
+
+        companyName: "DefaultCompany",
+        productName: "PlaBla",
+        productVersion: "0.1.0",
+        showBanner: unityShowBanner,
+
+        matchWebGLToCanvasSize: true
+      };
+
+      const loadingContainer =
+        document.querySelector("#unity-loading-container");
+
+      const progressBarFull =
+        document.querySelector("#unity-progress-bar-full");
+
+      const script = document.createElement("script");
+
+      script.src = loaderUrl;
+
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          loadingContainer.style.display = "block";
+          progressBarFull.style.width =
+            100 * progress + "%";
+        })
+        .then((unityInstance) => {
+          loadingContainer.style.display = "none";
+          
+window.unityInstance = unityInstance;
+
+// PlaBla 캐릭터 컬러 연동
+try {
+  const settings = JSON.parse(
+    localStorage.getItem("plabla-settings") || "{}"
+  );
+
+  const bodyColor = settings.bodyColor;
+
+  console.log("[PlaBla] Selected body color:", bodyColor);
+
+  if (
+    typeof bodyColor === "string" &&
+    /^#[0-9a-fA-F]{6}$/.test(bodyColor)
+  ) {
+    unityInstance.SendMessage(
+      "PlaBla | Third Person Player",
+      "SetBodyColor",
+      bodyColor
+    );
+  }
+} catch (error) {
+  console.error("[PlaBla] Color sync error:", error);
+}
+
+        })
+        .catch((message) => {
+          alert(message);
+        });
+      };
+
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

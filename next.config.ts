@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   async headers() {
-    return ["PlaBla_WebBuild", "PlaBla_WebBuild_V2"].flatMap(
+    return ["PlaBla_WebBuild", "PlaBla_WebBuild_V2", "PlaBla_WebBuild_V3"].flatMap(
       (folder) => [
         {
           source: `/${folder}/Build/${folder}.framework.js.br`,

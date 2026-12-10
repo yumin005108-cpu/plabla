@@ -55,7 +55,7 @@ export default function EscapeRoomView({
 
         <iframe
           
-          src="/PlaBla_WebBuild_V2/index.html?v=screen3"
+          src="/PlaBla_WebBuild_V3/index.html?v=screen3"
           title="PlaBla Escape Room"
           
           className="absolute inset-0 h-full w-full border-0 outline-none"

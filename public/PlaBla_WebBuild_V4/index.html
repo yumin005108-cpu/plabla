@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unity Web Player | PlaBla</title>
+<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<link rel="stylesheet" href="TemplateData/style.css">
+<style>
+html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#201825}
+#unity-container{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;transform:none!important}
+#unity-fullscreen-container{position:relative!important;width:100%!important;height:100%!important;overflow:hidden}
+#unity-canvas{display:block;width:100%!important;height:100%!important;margin:0;padding:0;outline:none;border:0}
+#unity-footer{display:none!important}
+#unity-loading-container{position:absolute;inset:0;pointer-events:none}
+#unity-loading-bar{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#unity-warning{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:100}
+</style>
+</head>
+<body>
+<div id="unity-container" class="unity-desktop">
+  <div id="unity-fullscreen-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="unity-loading-container"><div id="unity-loading-bar"><div id="unity-logo"></div><div id="unity-progress-bar-empty"><div id="unity-progress-bar-full"></div></div></div></div>
+  </div>
+  <div id="unity-warning"></div>
+</div>
+<script>
+const canvas = document.querySelector('#unity-canvas');
+const loading = document.querySelector('#unity-loading-container');
+const progressBar = document.querySelector('#unity-progress-bar-full');
+const player = 'PlaBla | Third Person Player';
+function unityShowBanner(msg,type){
+  const banner=document.querySelector('#unity-warning');
+  const item=document.createElement('div');item.innerHTML=msg;
+  item.style.cssText=type==='error'?'background:red;padding:10px':'background:yellow;padding:10px';
+  banner.appendChild(item);banner.style.display='block';
+  if(type!=='error')setTimeout(()=>{item.remove();banner.style.display=banner.children.length?'block':'none';},5000);
+}
+const buildUrl='Build';
+const base='PlaBla_WebBuild_V4';
+const config={arguments:[],dataUrl:`${buildUrl}/${base}.data.br`,frameworkUrl:`${buildUrl}/${base}.framework.js.br`,codeUrl:`${buildUrl}/${base}.wasm.br`,streamingAssetsUrl:'StreamingAssets',fullscreenElementID:'unity-fullscreen-container',companyName:'DefaultCompany',productName:'PlaBla',productVersion:'0.1.0',showBanner:unityShowBanner,matchWebGLToCanvasSize:true};
+function eyePng(value,fallback){
+  const text=typeof value==='string'?value:fallback;
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const ctx=c.getContext('2d');
+  const families='"Arial Rounded MT Bold", Arial, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif';
+  let size=220;ctx.font=`700 ${size}px ${families}`;
+  const m=ctx.measureText(text);
+  const width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight || m.width;
+  const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent || size;
+  size=Math.min(size,size*214/Math.max(width,height,1));
+  ctx.font=`700 ${size}px ${families}`;
+  const fitted=ctx.measureText(text);
+  ctx.fillStyle='#202020';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  const left=fitted.actualBoundingBoxLeft||0,right=fitted.actualBoundingBoxRight||fitted.width;
+  const ascent=fitted.actualBoundingBoxAscent||0,descent=fitted.actualBoundingBoxDescent||0;
+  ctx.fillText(text,128+(left-right)/2,128+(ascent-descent)/2);
+  return c.toDataURL('image/png').split(',')[1];
+}
+function syncAppearance(instance){
+  try{
+    const settings=JSON.parse(localStorage.getItem('plabla-settings')||'{}');
+    const {bodyColor,leftEye,rightEye}=settings;
+    if(typeof bodyColor==='string' && /^#[0-9a-f]{6}$/i.test(bodyColor)) instance.SendMessage(player,'SetBodyColor',bodyColor);
+    instance.SendMessage(player,'SetLeftEyeImage',eyePng(leftEye,'P'));
+    instance.SendMessage(player,'SetRightEyeImage',eyePng(rightEye,'B'));
+    console.log('[PlaBla] appearance sent', {bodyColor,leftEye,rightEye});
+  }catch(error){console.error('[PlaBla] appearance sync failed',error);}
+}
+const script=document.createElement('script');script.src=`${buildUrl}/${base}.loader.js`;
+script.onload=()=>{
+ createUnityInstance(canvas,config,progress=>{loading.style.display='block';progressBar.style.width=(progress*100)+'%';})
+ .then(instance=>{loading.style.display='none';window.unityInstance=instance;syncAppearance(instance);window.addEventListener('storage',event=>{if(event.key==='plabla-settings')syncAppearance(instance);});})
+ .catch(message=>alert(message));
+};
+script.onerror=()=>unityShowBanner('Could not load the V4 Unity loader. Check the Build file names.','error');
+document.body.appendChild(script);
+</script>
+</body>
+</html>

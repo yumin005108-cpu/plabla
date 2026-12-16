@@ -55,7 +55,7 @@ export default function EscapeRoomView({
 
         <iframe
           
-          src="/PlaBla_WebBuild_V4/index.html?v=eyes4"
+          src="/PlaBla_WebBuild_V5/index.html?v=npc1"
           title="PlaBla Escape Room"
           
           className="absolute inset-0 h-full w-full border-0 outline-none"
@@ -64,7 +64,7 @@ export default function EscapeRoomView({
 
         {/* TOP LEFT BUTTONS */}
 
-        <div className="absolute left-3 top-3 z-20 flex gap-2">
+        <div className="absolute left-[4%] top-[4%] z-20 flex gap-2">
 
           <button
             type="button"
@@ -154,14 +154,14 @@ export default function EscapeRoomView({
 
         {/* ROOM TITLE */}
 
-        <div className="pointer-events-none absolute right-4 top-4 rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white">
+        <div className="pointer-events-none absolute right-[4%] top-[4%] rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white">
           {ko ? "방탈출" : "Escape Room"}
         </div>
 
         {/* CHAT PANEL */}
 
         {chatOpen && (
-          <div className="absolute left-3 top-[64px] z-10 w-[210px] max-w-[42%] rounded-[18px] bg-black/40 p-3 text-white backdrop-blur-sm">
+          <div className="absolute left-[4%] top-[calc(4%+52px)] z-10 w-[170px] max-w-[30%] rounded-[14px] bg-black/40 p-2 text-white backdrop-blur-sm">
 
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold">
@@ -177,7 +177,7 @@ export default function EscapeRoomView({
               </button>
             </div>
 
-            <div className="mt-2 max-h-[90px] min-h-[28px] space-y-1 overflow-y-auto text-xs">
+            <div className="mt-1 max-h-[60px] min-h-[20px] space-y-1 overflow-y-auto text-xs">
 
               {messages.length === 0 && (
                 <p className="text-white/55">
@@ -205,7 +205,7 @@ export default function EscapeRoomView({
                 event.preventDefault();
                 sendMessage();
               }}
-              className="mt-3 flex gap-1"
+              className="mt-2 flex gap-1"
             >
               <input
                 type="text"
@@ -217,7 +217,7 @@ export default function EscapeRoomView({
                 placeholder={
                   ko ? "메시지 입력..." : "Message..."
                 }
-                className="min-w-0 flex-1 rounded-full bg-white/20 px-3 py-2 text-xs text-white outline-none placeholder:text-white/55"
+                className="min-w-0 flex-1 rounded-full bg-white/20 px-2 py-1 text-xs text-white outline-none placeholder:text-white/55"
               />
 
               <button
@@ -251,26 +251,26 @@ export default function EscapeRoomView({
 
         {/* MICROPHONE BUTTON */}
 
-        <div className="absolute bottom-4 right-4 z-20 flex flex-col items-center gap-1">
+        <div className="absolute bottom-[8%] right-[7%] z-20 flex flex-col items-center gap-1">
 
           <button
             type="button"
             onClick={() => setMic(!mic)}
             aria-label={
               ko
-                ? "마이크 상태 전환 (데모)"
-                : "Toggle microphone (demo)"
+                ? "마이크 상태 전환"
+                : "Toggle microphone"
             }
             aria-pressed={mic}
-            className={`flex h-[clamp(40px,7vw,72px)] w-[clamp(40px,7vw,72px)] items-center justify-center rounded-full shadow-lg transition ${
+            className={`flex h-[clamp(52px,9vw,94px)] w-[clamp(52px,9vw,94px)] items-center justify-center rounded-full shadow-lg transition ${
               mic
                 ? "bg-[#BFFF00] text-[#202020]"
                 : "bg-white/85 text-[#202020]"
             }`}
           >
             <svg
-              width="30"
-              height="30"
+              width="36"
+              height="36"
               viewBox="0 0 24 24"
               fill="none"
             >
@@ -300,10 +300,6 @@ export default function EscapeRoomView({
               )}
             </svg>
           </button>
-
-          <span className="absolute -top-6 whitespace-nowrap rounded-full bg-black/35 px-2 py-1 text-[10px] text-white">
-            {mic ? "MIC ON" : "MIC OFF"} · DEMO
-          </span>
         </div>
 
         {/* MENU */}

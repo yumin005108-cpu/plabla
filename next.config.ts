@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       "PlaBla_WebBuild_V2",
       "PlaBla_WebBuild_V3",
       "PlaBla_WebBuild_V4",
+      "PlaBla_WebBuild_V5",
     ].flatMap((folder) => [
       {
         source: `/${folder}/Build/${folder}.framework.js.br`,

@@ -21,6 +21,13 @@ export default function EscapeRoomView({
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
 
+  const speakerName = "Milo";
+
+  const waveHeights = [
+    7, 16, 11, 22, 13, 5, 19, 28,
+    16, 9, 25, 17, 7, 21, 12, 5,
+  ];
+
   function sendMessage() {
     const value = message.trim();
 
@@ -115,11 +122,95 @@ export default function EscapeRoomView({
 
         </div>
 
-        {/* ROOM TITLE */}
+        {/* ACTIVE SPEAKER */}
 
-        <div className="pointer-events-none absolute right-[4%] top-[4%] rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white">
-          {ko ? "방탈출" : "Escape Room"}
+        <div
+          className="pointer-events-none absolute right-[4%] top-[4%] z-20 flex items-center gap-3 rounded-[22px] border border-white/15 bg-black/45 px-3 py-2.5 text-white shadow-lg backdrop-blur-md"
+          aria-label={
+            ko
+              ? `${speakerName} 말하는 중 (가상 사용자)`
+              : `${speakerName} speaking (simulated user)`
+          }
+        >
+
+          {/* SPEAKER PROFILE */}
+
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#9CDAD3] ring-2 ring-[#BFFF00]">
+
+            <span className="font-fredoka text-[18px] font-semibold tracking-[-0.08em] text-[#482F2F]">
+              PB
+            </span>
+
+            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#393333] bg-[#BFFF00]" />
+
+          </div>
+
+          {/* SPEAKER NAME */}
+
+          <div className="flex flex-col">
+
+            <span className="font-fredoka text-[15px] font-medium leading-tight">
+              {speakerName}
+            </span>
+
+            <span className="mt-0.5 whitespace-nowrap text-[10px] font-semibold text-[#BFFF00]">
+              {ko ? "말하는 중" : "Speaking"}
+            </span>
+
+          </div>
+
+          {/* ANIMATED VOICE WAVE */}
+
+          <div
+            aria-hidden="true"
+            className="flex h-8 items-center justify-center gap-[3px]"
+          >
+            {waveHeights.map((height, index) => (
+              <span
+                key={index}
+                className="plabla-voice-wave block w-[2.5px] shrink-0 rounded-full bg-[#BFFF00]"
+                style={{
+                  height: `${height}px`,
+                  animationDuration: `${0.45 + (index % 5) * 0.12}s`,
+                  animationDelay: `${index * -0.085}s`,
+                }}
+              />
+            ))}
+          </div>
+
         </div>
+
+        {/* VOICE WAVE ANIMATION */}
+
+        <style>{`
+          @keyframes plablaSpeaking {
+            0%, 100% {
+              transform: scaleY(0.25);
+              opacity: 0.55;
+            }
+            35% {
+              transform: scaleY(1);
+              opacity: 1;
+            }
+            65% {
+              transform: scaleY(0.48);
+              opacity: 0.8;
+            }
+          }
+
+          .plabla-voice-wave {
+            transform-origin: center;
+            animation-name: plablaSpeaking;
+            animation-timing-function: ease-in-out;
+            animation-iteration-count: infinite;
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .plabla-voice-wave {
+              animation: none;
+            }
+          }
+        `}</style>
 
         {/* CHAT PANEL */}
 
@@ -278,24 +369,24 @@ export default function EscapeRoomView({
                 {ko ? "게임 메뉴" : "Game menu"}
               </h2>
 
-              {/* CONTINUE PLAYING */}
-
               <button
                 type="button"
                 onClick={() => setMenu(false)}
                 className="mt-5 h-11 w-full rounded-full bg-[#BFFF00] font-semibold"
               >
-                {ko ? "계속 플레이하기" : "Continue Playing"}
+                {ko
+                  ? "계속 플레이하기"
+                  : "Continue Playing"}
               </button>
-
-              {/* BACK TO HOME */}
 
               <button
                 type="button"
                 onClick={onHome}
                 className="mt-2 h-11 w-full rounded-full bg-[#E8E8E8] font-semibold"
               >
-                {ko ? "홈으로 돌아가기" : "Back to Home"}
+                {ko
+                  ? "홈으로 돌아가기"
+                  : "Back to Home"}
               </button>
 
             </div>

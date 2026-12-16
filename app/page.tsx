@@ -1050,9 +1050,9 @@ function createEyeTexture(
     fontSize = 565;
   }
 
-  ctx.font =
-    `650 ${fontSize}px ` +
-    `"Pretendard Variable", Pretendard, Arial, sans-serif`;
+  ctx.font = isLatin
+  ? `600 ${fontSize}px "Fredoka", sans-serif`
+  : `650 ${fontSize}px "Pretendard Variable", Pretendard, Arial, sans-serif`;
 
   ctx.fillStyle =
     "#272727";

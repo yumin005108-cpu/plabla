@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -11,7 +12,6 @@ type Props = {
 export default function EscapeRoomView({
   appLanguage,
   onHome,
-  onExit,
 }: Props) {
   const ko = appLanguage === "ko";
 
@@ -20,8 +20,6 @@ export default function EscapeRoomView({
   const [chatOpen, setChatOpen] = useState(true);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
-
-
 
   function sendMessage() {
     const value = message.trim();
@@ -35,7 +33,6 @@ export default function EscapeRoomView({
 
     setMessage("");
   }
-
 
   const iconButton =
     "flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-[#202020] shadow-md transition hover:bg-white";
@@ -54,10 +51,8 @@ export default function EscapeRoomView({
         {/* UNITY GAME */}
 
         <iframe
-          
           src="/PlaBla_WebBuild_V5/index.html?v=npc1"
           title="PlaBla Escape Room"
-          
           className="absolute inset-0 h-full w-full border-0 outline-none"
           allowFullScreen
         />
@@ -66,42 +61,7 @@ export default function EscapeRoomView({
 
         <div className="absolute left-[4%] top-[4%] z-20 flex gap-2">
 
-          <button
-            type="button"
-            aria-label={ko ? "홈으로 돌아가기" : "Home"}
-            onClick={() => {
-              if (
-                window.confirm(
-                  ko
-                    ? "게임에서 나가시겠어요?"
-                    : "Leave the game?"
-                )
-              ) {
-                onHome();
-              }
-            }}
-            className={iconButton}
-          >
-            <svg
-              width="23"
-              height="23"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <path
-                d="M4.5 10.5L12 4L19.5 10.5V20H4.5Z"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M9 20V14H15V20"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          {/* MENU BUTTON */}
 
           <button
             type="button"
@@ -123,6 +83,8 @@ export default function EscapeRoomView({
               />
             </svg>
           </button>
+
+          {/* CHAT BUTTON */}
 
           <button
             type="button"
@@ -150,6 +112,7 @@ export default function EscapeRoomView({
               />
             </svg>
           </button>
+
         </div>
 
         {/* ROOM TITLE */}
@@ -198,6 +161,7 @@ export default function EscapeRoomView({
                   {item}
                 </p>
               ))}
+
             </div>
 
             <form
@@ -300,9 +264,10 @@ export default function EscapeRoomView({
               )}
             </svg>
           </button>
+
         </div>
 
-        {/* MENU */}
+        {/* GAME MENU */}
 
         {menu && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-sm">
@@ -313,21 +278,17 @@ export default function EscapeRoomView({
                 {ko ? "게임 메뉴" : "Game menu"}
               </h2>
 
+              {/* CONTINUE PLAYING */}
+
               <button
                 type="button"
                 onClick={() => setMenu(false)}
                 className="mt-5 h-11 w-full rounded-full bg-[#BFFF00] font-semibold"
               >
-                {ko ? "계속하기" : "Resume"}
+                {ko ? "계속 플레이하기" : "Continue Playing"}
               </button>
 
-              <button
-                type="button"
-                onClick={onExit}
-                className="mt-2 h-11 w-full rounded-full bg-white font-semibold"
-              >
-                {ko ? "플레이 목록으로" : "Back to Play"}
-              </button>
+              {/* BACK TO HOME */}
 
               <button
                 type="button"
@@ -336,9 +297,11 @@ export default function EscapeRoomView({
               >
                 {ko ? "홈으로 돌아가기" : "Back to Home"}
               </button>
+
             </div>
           </div>
         )}
+
       </div>
 
       <p className="pointer-events-none absolute bottom-10 px-4 text-center text-sm text-white/70 landscape:hidden">
@@ -346,6 +309,7 @@ export default function EscapeRoomView({
           ? "기기를 가로로 돌려 플레이해 주세요."
           : "Rotate your device to play."}
       </p>
+
     </main>
   );
 }

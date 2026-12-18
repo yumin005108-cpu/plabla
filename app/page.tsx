@@ -2409,54 +2409,12 @@ export default function Home() {
     );
   }, []);
 
-  /* =====================================================
-     SPLASH TIMER
-  ===================================================== */
-
-  useEffect(() => {
-    if (
-      !loaded ||
-      step !== "start"
-    ) {
-      return;
-    }
-
-    const timer =
-      window.setTimeout(
-        () => {
-          if (
-            onboardingComplete
-          ) {
-            setStep(
-              "home"
-            );
-          } else {
-            setStep(
-              "language"
-            );
-          }
-        },
-        1500
-      );
-
-    return () =>
-      window.clearTimeout(
-        timer
-      );
-  }, [
-    loaded,
-    step,
-    onboardingComplete,
-  ]);
-
-  /* =====================================================
+    /* =====================================================
      SAVE SETTINGS
   ===================================================== */
 
   useEffect(() => {
-    if (
-      !loaded
-    ) {
+    if (!loaded) {
       return;
     }
 
@@ -2467,70 +2425,70 @@ export default function Home() {
         language,
         level,
         goal,
-
         bodyColor,
         leftEye,
         rightEye,
         pose,
-
         displayName,
-
         notifications,
         sound,
         vibration,
-
         onboardingComplete,
       })
     );
   }, [
     loaded,
-
     appLanguage,
     language,
     level,
     goal,
-
     bodyColor,
     leftEye,
     rightEye,
     pose,
-
     displayName,
-
     notifications,
     sound,
     vibration,
-
     onboardingComplete,
   ]);
 
   /* =====================================================
-     SPLASH
+     SPLASH VIDEO
   ===================================================== */
 
-  if (
-    step ===
-    "start"
-  ) {
+  if (step === "start") {
+    const goToNextScreen = () => {
+      if (!loaded) return;
+  
+      if (onboardingComplete) {
+        setStep("home");
+      } else {
+        setStep("language");
+      }
+    };
+  
     return (
       <MobileFrame>
-        <div className="flex flex-1 items-center justify-center">
-          <Image
-            src="/plabla-logo-transparent.svg"
-            alt="PlaBla"
-            width={
-              135
-            }
-            height={
-              90
-            }
-            priority
-            className="h-auto w-[135px]"
-          />
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-white">
+          {loaded && (
+            <video
+              src="/PlaBla_Start.mp4"
+              autoPlay
+              muted
+              playsInline
+              preload="auto"
+              onEnded={goToNextScreen}
+              onError={goToNextScreen}
+              className="absolute inset-0 h-full w-full object-cover"
+              aria-label="PlaBla 시작 영상"
+            />
+          )}
         </div>
       </MobileFrame>
     );
   }
+
 
   /* =====================================================
      LANGUAGE

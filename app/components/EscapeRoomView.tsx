@@ -41,7 +41,7 @@ export default function EscapeRoomView({
   }
 
   const iconButton =
-    "flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#F8F8F8] text-[#482F2F] shadow-[0_4px_0_#D8D8D8,0_7px_12px_rgba(0,0,0,0.16)] transition-all duration-150 hover:bg-white active:translate-y-[2px] active:shadow-sm";
+    "flex h-[6.3em] w-[6.3em] shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#F8F8F8] text-[#482F2F] shadow-[0_4px_0_#D8D8D8,0_7px_12px_rgba(0,0,0,0.16)] transition-all duration-150 hover:bg-white active:translate-y-[2px] active:shadow-sm";
 
   return (
     <main className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[#201825] font-pretendard">
@@ -50,6 +50,10 @@ export default function EscapeRoomView({
         style={{
           width: "min(100vw, 177.7778dvh)",
           aspectRatio: "16 / 9",
+
+          // 게임 화면 너비를 기준으로 내부 UI 크기 조절
+          containerType: "inline-size",
+          fontSize: "1cqw",
         }}
       >
         {/* UNITY GAME */}
@@ -60,8 +64,8 @@ export default function EscapeRoomView({
           allowFullScreen
         />
 
-        {/* TOP LEFT BUTTONS */}
-        <div className="absolute left-[4%] top-[4%] z-20 flex gap-2">
+        {/* LEFT TOP BUTTONS */}
+        <div className="absolute left-[4%] top-[4%] z-20 flex gap-[1em]">
           {/* MENU BUTTON */}
           <button
             type="button"
@@ -70,8 +74,7 @@ export default function EscapeRoomView({
             className={iconButton}
           >
             <svg
-              width="22"
-              height="22"
+              className="h-1/2 w-1/2"
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
@@ -94,8 +97,7 @@ export default function EscapeRoomView({
             className={iconButton}
           >
             <svg
-              width="23"
-              height="23"
+              className="h-1/2 w-1/2"
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
@@ -118,46 +120,46 @@ export default function EscapeRoomView({
           </button>
         </div>
 
-        {/* ACTIVE SPEAKER */}
+        {/* SPEAKER */}
         <div
-          className="pointer-events-none absolute right-[4%] top-[4%] z-20 flex items-center gap-3 rounded-[22px] border border-white/15 bg-black/45 px-3 py-2.5 text-white shadow-lg backdrop-blur-md"
+          className="pointer-events-none absolute right-[4%] top-[4%] z-20 flex items-center gap-[1em] rounded-[2.4em] border border-white/15 bg-black/45 px-[1.4em] py-[1em] text-white shadow-lg backdrop-blur-md"
           aria-label={
             ko
               ? `${speakerName} 말하는 중 (가상 사용자)`
               : `${speakerName} speaking (simulated user)`
           }
         >
-          {/* SPEAKER PROFILE */}
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#9CDAD3] ring-2 ring-[#BFFF00]">
-            <span className="font-fredoka text-[18px] font-semibold tracking-[-0.08em] text-[#482F2F]">
+          {/* PROFILE */}
+          <div className="relative flex h-[5.2em] w-[5.2em] shrink-0 items-center justify-center rounded-full bg-[#9CDAD3] ring-2 ring-[#BFFF00]">
+            <span className="font-fredoka text-[2.2em] font-semibold tracking-[-0.08em] text-[#482F2F]">
               PB
             </span>
 
-            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#393333] bg-[#BFFF00]" />
+            <span className="absolute -bottom-[0.2em] -right-[0.2em] h-[1.4em] w-[1.4em] rounded-full border-2 border-[#393333] bg-[#BFFF00]" />
           </div>
 
-          {/* SPEAKER NAME */}
+          {/* NAME */}
           <div className="flex flex-col">
-            <span className="font-fredoka text-[15px] font-medium leading-tight">
+            <span className="font-fredoka text-[1.9em] font-medium leading-tight">
               {speakerName}
             </span>
 
-            <span className="mt-0.5 whitespace-nowrap text-[10px] font-semibold text-[#BFFF00]">
+            <span className="mt-[0.3em] whitespace-nowrap text-[1.2em] font-semibold text-[#BFFF00]">
               {ko ? "말하는 중" : "Speaking"}
             </span>
           </div>
 
-          {/* ANIMATED VOICE WAVE */}
+          {/* VOICE WAVE */}
           <div
             aria-hidden="true"
-            className="flex h-8 items-center justify-center gap-[3px]"
+            className="flex h-[4em] items-center justify-center gap-[0.35em]"
           >
             {waveHeights.map((height, index) => (
               <span
                 key={index}
-                className="plabla-voice-wave block w-[2.5px] shrink-0 rounded-full bg-[#BFFF00]"
+                className="plabla-voice-wave block w-[0.3em] shrink-0 rounded-full bg-[#BFFF00]"
                 style={{
-                  height: `${height}px`,
+                  height: `${height / 8}em`,
                   animationDuration: `${0.45 + (index % 5) * 0.12}s`,
                   animationDelay: `${index * -0.085}s`,
                 }}
@@ -173,10 +175,12 @@ export default function EscapeRoomView({
               transform: scaleY(0.25);
               opacity: 0.55;
             }
+
             35% {
               transform: scaleY(1);
               opacity: 1;
             }
+
             65% {
               transform: scaleY(0.48);
               opacity: 0.8;
@@ -197,11 +201,11 @@ export default function EscapeRoomView({
           }
         `}</style>
 
-        {/* CHAT PANEL: 메시지 버튼 오른쪽 */}
+        {/* CHAT PANEL */}
         {chatOpen && (
-          <div className="absolute left-[calc(4%+112px)] top-[4%] z-10 w-[170px] max-w-[30%] rounded-[18px] bg-black/40 p-2 text-white backdrop-blur-sm">
+          <div className="absolute left-[calc(4%+14.6em)] top-[4%] z-10 w-[22em] rounded-[2.2em] bg-black/40 p-[1.1em] text-white backdrop-blur-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold">
+              <span className="text-[1.5em] font-semibold">
                 {ko ? "채팅" : "Chat"}
               </span>
 
@@ -209,13 +213,13 @@ export default function EscapeRoomView({
                 type="button"
                 aria-label={ko ? "채팅 닫기" : "Close chat"}
                 onClick={() => setChatOpen(false)}
-                className="text-lg leading-none text-white/70"
+                className="text-[2.2em] leading-none text-white/70"
               >
                 ×
               </button>
             </div>
 
-            <div className="mt-1 max-h-[60px] min-h-[20px] space-y-1 overflow-y-auto text-xs">
+            <div className="mt-[0.5em] max-h-[8em] min-h-[2.5em] space-y-1 overflow-y-auto text-[1.4em]">
               {messages.length === 0 && (
                 <p className="text-white/55">
                   {ko
@@ -239,7 +243,7 @@ export default function EscapeRoomView({
                 event.preventDefault();
                 sendMessage();
               }}
-              className="mt-2 flex gap-1"
+              className="mt-[1em] flex gap-[0.5em]"
             >
               <input
                 type="text"
@@ -251,18 +255,17 @@ export default function EscapeRoomView({
                 placeholder={
                   ko ? "메시지 입력..." : "Message..."
                 }
-                className="min-w-0 flex-1 rounded-full bg-white/20 px-2 py-1 text-xs text-white outline-none placeholder:text-white/55"
+                className="min-w-0 flex-1 rounded-full bg-white/20 px-[0.8em] py-[0.5em] text-[1.4em] text-white outline-none placeholder:text-white/55"
               />
 
               <button
                 type="submit"
                 disabled={!message.trim()}
                 aria-label={ko ? "전송" : "Send"}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#BFFF00] text-[#202020] disabled:opacity-40"
+                className="flex h-[4em] w-[4em] shrink-0 items-center justify-center rounded-full bg-[#BFFF00] text-[#202020] disabled:opacity-40"
               >
                 <svg
-                  width="17"
-                  height="17"
+                  className="h-1/2 w-1/2"
                   viewBox="0 0 24 24"
                   fill="none"
                   aria-hidden="true"
@@ -273,6 +276,7 @@ export default function EscapeRoomView({
                     strokeWidth="2"
                     strokeLinejoin="round"
                   />
+
                   <path
                     d="M7 12H21"
                     stroke="currentColor"
@@ -285,7 +289,7 @@ export default function EscapeRoomView({
         )}
 
         {/* MICROPHONE BUTTON */}
-        <div className="absolute bottom-[8%] right-[7%] z-20 flex flex-col items-center gap-1">
+        <div className="absolute bottom-[8%] right-[7%] z-20">
           <button
             type="button"
             onClick={() => setMic(!mic)}
@@ -295,15 +299,14 @@ export default function EscapeRoomView({
                 : "Toggle microphone"
             }
             aria-pressed={mic}
-            className={`flex h-[clamp(52px,9vw,94px)] w-[clamp(52px,9vw,94px)] items-center justify-center rounded-full shadow-lg transition ${
+            className={`flex h-[13.64em] w-[13.64em] items-center justify-center rounded-full shadow-lg transition ${
               mic
                 ? "bg-[#BFFF00] text-[#202020]"
                 : "bg-white/85 text-[#202020]"
             }`}
           >
             <svg
-              width="36"
-              height="36"
+              className="h-[45%] w-[45%]"
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
@@ -339,29 +342,29 @@ export default function EscapeRoomView({
         {/* GAME MENU */}
         {menu && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-sm">
-            <div className="w-[270px] max-w-[90%] rounded-[28px] bg-[#F8F8F8] p-5 text-[#202020] shadow-xl">
-              <h2 className="text-xl font-bold">
+            <div className="w-[36em] max-w-[90%] rounded-[3.5em] bg-[#F8F8F8] p-[2.5em] text-[#202020] shadow-xl">
+              <h2 className="text-[2.5em] font-bold">
                 {ko ? "게임 메뉴" : "Game menu"}
               </h2>
 
               <button
                 type="button"
                 onClick={() => setMenu(false)}
-                className="mt-5 h-11 w-full rounded-full bg-[#BFFF00] font-semibold"
+                className="mt-[2em] h-[5.5em] w-full rounded-full bg-[#BFFF00] font-semibold"
               >
-                {ko
-                  ? "계속 플레이하기"
-                  : "Continue Playing"}
+                <span className="text-[1.7em]">
+                  {ko ? "계속 플레이하기" : "Continue Playing"}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={onHome}
-                className="mt-2 h-11 w-full rounded-full bg-[#E8E8E8] font-semibold"
+                className="mt-[1em] h-[5.5em] w-full rounded-full bg-[#E8E8E8] font-semibold"
               >
-                {ko
-                  ? "홈으로 돌아가기"
-                  : "Back to Home"}
+                <span className="text-[1.7em]">
+                  {ko ? "홈으로 돌아가기" : "Back to Home"}
+                </span>
               </button>
             </div>
           </div>

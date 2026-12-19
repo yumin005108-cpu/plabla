@@ -51,9 +51,8 @@ export default function EscapeRoomView({
           width: "min(100vw, 177.7778dvh)",
           aspectRatio: "16 / 9",
 
-          // 게임 화면 너비를 기준으로 내부 UI 크기 조절
-          containerType: "inline-size",
-          fontSize: "1cqw",
+          // 게임 화면 너비를 기준으로 UI 크기 조절
+          fontSize: "min(1vw, 1.777778dvh)",
         }}
       >
         {/* UNITY GAME */}
@@ -64,8 +63,11 @@ export default function EscapeRoomView({
           allowFullScreen
         />
 
-        {/* LEFT TOP BUTTONS */}
-        <div className="absolute left-[4%] top-[4%] z-20 flex gap-[1em]">
+        {/* TOP LEFT BUTTONS */}
+        <div
+          className="absolute left-[4%] top-[4%] z-20 flex gap-[1em]"
+          style={{ fontSize: "0.7em" }}
+        >
           {/* MENU BUTTON */}
           <button
             type="button"
@@ -120,16 +122,17 @@ export default function EscapeRoomView({
           </button>
         </div>
 
-        {/* SPEAKER */}
+        {/* ACTIVE SPEAKER */}
         <div
           className="pointer-events-none absolute right-[4%] top-[4%] z-20 flex items-center gap-[1em] rounded-[2.4em] border border-white/15 bg-black/45 px-[1.4em] py-[1em] text-white shadow-lg backdrop-blur-md"
+          style={{ fontSize: "0.7em" }}
           aria-label={
             ko
               ? `${speakerName} 말하는 중 (가상 사용자)`
               : `${speakerName} speaking (simulated user)`
           }
         >
-          {/* PROFILE */}
+          {/* SPEAKER PROFILE */}
           <div className="relative flex h-[5.2em] w-[5.2em] shrink-0 items-center justify-center rounded-full bg-[#9CDAD3] ring-2 ring-[#BFFF00]">
             <span className="font-fredoka text-[2.2em] font-semibold tracking-[-0.08em] text-[#482F2F]">
               PB
@@ -138,7 +141,7 @@ export default function EscapeRoomView({
             <span className="absolute -bottom-[0.2em] -right-[0.2em] h-[1.4em] w-[1.4em] rounded-full border-2 border-[#393333] bg-[#BFFF00]" />
           </div>
 
-          {/* NAME */}
+          {/* SPEAKER NAME */}
           <div className="flex flex-col">
             <span className="font-fredoka text-[1.9em] font-medium leading-tight">
               {speakerName}
@@ -149,7 +152,7 @@ export default function EscapeRoomView({
             </span>
           </div>
 
-          {/* VOICE WAVE */}
+          {/* ANIMATED VOICE WAVE */}
           <div
             aria-hidden="true"
             className="flex h-[4em] items-center justify-center gap-[0.35em]"
@@ -203,7 +206,10 @@ export default function EscapeRoomView({
 
         {/* CHAT PANEL */}
         {chatOpen && (
-          <div className="absolute left-[calc(4%+14.6em)] top-[4%] z-10 w-[22em] rounded-[2.2em] bg-black/40 p-[1.1em] text-white backdrop-blur-sm">
+          <div
+            className="absolute left-[calc(4%+14.6em)] top-[4%] z-10 w-[22em] rounded-[2.2em] bg-black/40 p-[1.1em] text-white backdrop-blur-sm"
+            style={{ fontSize: "0.7em" }}
+          >
             <div className="flex items-center justify-between">
               <span className="text-[1.5em] font-semibold">
                 {ko ? "채팅" : "Chat"}
@@ -289,7 +295,7 @@ export default function EscapeRoomView({
         )}
 
         {/* MICROPHONE BUTTON */}
-        <div className="absolute bottom-[8%] right-[7%] z-20">
+        <div className="absolute bottom-[3.3%] right-[7%] z-20 max-[800px]:bottom-[9%]">
           <button
             type="button"
             onClick={() => setMic(!mic)}
